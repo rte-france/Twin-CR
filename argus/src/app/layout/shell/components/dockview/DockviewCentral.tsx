@@ -174,7 +174,7 @@ export const DockviewCentral = () => {
     });
 
     const handleAdd = (e: Event) => {
-      const payload = (e as CustomEvent<OpenCentralParams>).detail;
+      const payload = (e as CustomEvent<OpenCentralParams & { groupId?: string }>).detail;
 
       const existing = dockview.getGroupPanel(payload.id);
       if (existing) {
@@ -185,7 +185,16 @@ export const DockviewCentral = () => {
       let targetPosition: any = undefined;
       const currentMode = placement();
 
-      if (dockview.activeGroup) {
+      const targetGroup = payload.groupId
+        ? dockview.groups.find((g) => g.id === payload.groupId)
+        : undefined;
+
+      if (targetGroup) {
+        targetPosition = {
+          referenceGroup: targetGroup,
+          direction: "within",
+        };
+      } else if (dockview.activeGroup) {
         const activeGroup = dockview.activeGroup;
         const currentTab = activeGroup.activePanel;
         const insertIndex = currentTab
