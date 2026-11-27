@@ -222,6 +222,7 @@ export async function createTemplate(
   dynawoFiles: { relativePath: string; file: File }[],
   optionalFiles: Record<string, File>,
   period: number,
+  hmiLocation: string,
   dynawoVersion: string,
   dynawoScope: string,
   otherFiles: File[] = [],
@@ -232,6 +233,7 @@ export async function createTemplate(
   formData.append("folder_id", folderId.toString());
   formData.append("job_file", jobFile);
   formData.append("period", String(period));
+  formData.append("hmi_location", hmiLocation);
   formData.append("dynawo_version", dynawoVersion);
   formData.append("dynawo_scope", dynawoScope);
 
