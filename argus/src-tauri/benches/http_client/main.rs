@@ -15,9 +15,9 @@ mod trace;
 
 fn print_usage() {
     eprintln!(
-        "Usage: cargo bench --bench http_client [-- <benchmark> [args...]]\n\n\
+        "Usage: cargo bench --bench http_client [-- <benchmark> | <criterion args>]\n\n\
          Available benchmarks:\n  \
-           criterion  Run Criterion micro-benchmarks (default)\n  \
+           (none)     Run Criterion micro-benchmarks (default, accepts Criterion's own args)\n  \
            load       Run load & concurrency benchmark\n  \
            sse        Run SSE streaming benchmark\n  \
            profile    Run memory profile & leak analysis\n  \
@@ -29,26 +29,19 @@ fn print_usage() {
            cargo bench --bench http_client -- sse\n  \
            cargo bench --bench http_client -- profile\n  \
            cargo bench --bench http_client -- trace\n  \
-           cargo bench --bench http_client -- criterion --quick"
+           cargo bench --bench http_client -- --quick get\n  \
+           cargo bench --bench http_client -- --profile-time 5"
     );
 }
 
 fn main() {
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
-
-    let target = if args.is_empty() {
-        "criterion".to_string()
-    } else {
-        args.remove(0)
-    };
-
-    match target.as_str() {
-        "criterion" => criterion::run(args),
-        "load" => load::run(),
-        "sse" => sse::run(),
-        "profile" => profile::run(),
-        "trace" => trace::run(),
-        "all" => {
+    // Anything that isn't a subcommand is left to Criterion, which reads `std::env::args()` itself.
+    match std::env::args().nth(1).as_deref() {
+        Some("load") => load::run(),
+        Some("sse") => sse::run(),
+        Some("profile") => profile::run(),
+        Some("trace") => trace::run(),
+        Some("all") => {
             println!(">>> Running load benchmark...");
             load::run();
             println!("\n>>> Running sse benchmark...");
@@ -58,19 +51,9 @@ fn main() {
             println!("\n>>> Running trace benchmark...");
             trace::run();
             println!("\n>>> Running criterion micro-benchmarks...");
-            criterion::run(args);
+            criterion::run(false);
         }
-        "--help" | "-h" | "help" => print_usage(),
-        other if other.starts_with('-') => {
-            // Forward flags (e.g. --quick) directly to criterion
-            let mut crit_args = vec![other.to_string()];
-            crit_args.extend(args);
-            criterion::run(crit_args);
-        }
-        unknown => {
-            eprintln!("Unknown benchmark: '{}'\n", unknown);
-            print_usage();
-            std::process::exit(1);
-        }
+        Some("help") => print_usage(),
+        _ => criterion::run(true),
     }
 }
