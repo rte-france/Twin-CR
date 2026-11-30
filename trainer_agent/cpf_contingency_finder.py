@@ -143,7 +143,9 @@ class CpfRunner:
         not converge (including an islanded network) gets ``max_lambda = 0``."""
         try:
             self._apply(kind, element_ids)
-            converged = bool(self.system.PFlow.run()) and bool(self.system.CPF.run(load_scale=CPF_LOAD_SCALE))
+            pf_converged = bool(self.system.PFlow.run()) 
+            cpf_converged = bool(self.system.CPF.run(load_scale=CPF_LOAD_SCALE))
+            converged = pf_converged and cpf_converged
             max_lambda = float(self.system.CPF.max_lam) if converged else 0.0
         except Exception as error:  # singular Jacobian, ... ANDES raises various errors on a broken network
             print(f"CPF failed for {case_name}: {error!r}")
@@ -203,7 +205,7 @@ class CpfContingencyFinder:
             # Spawn: forking after BLAS / pypowsybl native runtimes were used can hang the children
             with mp.get_context("spawn").Pool(self.n_jobs, initializer=_initialize_worker,
                                               initargs=(self.network.save_to_string("XIIDM"),)) as pool:
-                results = list(tqdm(pool.imap(_run_case, cases, chunksize=4), total=len(cases)))
+                results = list(tqdm(pool.imap_unordered(_run_case, cases, chunksize=4), total=len(cases)))
         else:
             _initialize_worker(self.network.save_to_string("XIIDM"))
             results = [_run_case(case) for case in tqdm(cases)]
