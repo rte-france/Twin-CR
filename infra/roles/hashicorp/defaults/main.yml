@@ -11,3 +11,6 @@
 nomad_version: "2.1.1"
 consul_version: "2.1.0"
 vault_version: "2.2.2"
+# Package providing Vault. Some platform Vault by OpenBao (API and CLI compatible).
+# See docs/infra/README.md on how to overwrite. Debian: always use vault
+vault_package: "vault"
