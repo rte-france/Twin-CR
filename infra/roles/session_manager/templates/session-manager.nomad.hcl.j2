@@ -78,6 +78,7 @@ EOT
 
       env {
         DB_URL                = "sqlite:////data/database.db"
+        SESSION_MANAGER_PORT  = "${NOMAD_PORT_http}"
         NOMAD_ADDR            = "http://${attr.unique.network.ip-address}:4646"
         KEYCLOAK_INTERNAL_URL = "http://${attr.unique.network.ip-address}:8081"
         KEYCLOAK_REALM        = "twincr"
