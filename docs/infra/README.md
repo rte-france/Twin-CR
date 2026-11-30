@@ -82,6 +82,14 @@ resolve them, through the DNS or hosts entries.
 Copy `infra/inventories/remote.ini.example` to `infra/inventories/<env>.ini`, set `base_domain` and `public_url`, then
 `make -C infra deploy ENV=<env>`, push the images to the registry of that cluster, and `make -C infra apps ENV=<env>`.
 
+On RedHat platforms where Vault is replaced by OpenBao (e.g. the Red Hat OPF), install OpenBao instead, in the
+`group_vars` of that environment:
+
+```yaml
+vault_package: openbao
+vault_version: "<OpenBao version>"  # TODO: add tested version
+```
+
 ## Access
 
 ### Argus
