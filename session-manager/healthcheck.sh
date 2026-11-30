@@ -7,4 +7,4 @@
 # co-simulation of power systems.
 #
 
-curl -fsS --noproxy '*' -o /dev/null http://localhost:8090/status
+curl -fsS --noproxy '*' -o /dev/null "http://localhost:${SESSION_MANAGER_PORT:-8090}/status"
