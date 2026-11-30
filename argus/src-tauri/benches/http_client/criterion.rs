@@ -262,16 +262,9 @@ fn bench_payload_scaling(c: &mut Criterion) {
     group.finish();
 }
 
-pub fn run(args: Vec<String>) {
-    let is_quick = args.iter().any(|a| a == "--quick");
-    let has_custom_criterion_args = args.iter().any(|a| a != "--bench" && a != "--quick");
-
-    let mut builder = if is_quick {
-        Criterion::default()
-            .sample_size(10)
-            .warm_up_time(Duration::from_millis(500))
-            .measurement_time(Duration::from_secs(1))
-    } else if has_custom_criterion_args {
+/// `from_args`: let Criterion parse the command line (filters, `--quick`, `--profile-time`, baselines...).
+pub fn run(from_args: bool) {
+    let mut builder = if from_args {
         Criterion::default().configure_from_args()
     } else {
         Criterion::default()

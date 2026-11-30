@@ -16,7 +16,7 @@ All HTTP client benchmarks are unified under a single entry point: `benches/http
 
 | Subcommand  | Module                             | Description                                                                                              |
 | ----------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `criterion` | `benches/http_client/criterion.rs` | Micro-benchmarks for channel dispatch roundtrip, Tauri IPC serialization, and payload scaling (default). |
+| (none)      | `benches/http_client/criterion.rs` | Micro-benchmarks for channel dispatch roundtrip, Tauri IPC serialization, and payload scaling (default). |
 | `load`      | `benches/http_client/load.rs`      | Concurrency, backpressure, and in-flight cancellation stress using `hdrhistogram`.                       |
 | `sse`       | `benches/http_client/sse.rs`       | High-throughput concurrent Server-Sent Events streaming and inter-event latency.                         |
 | `profile`   | `benches/http_client/profile.rs`   | Real-time memory footprint (RSS) and leak detection over 200,000+ requests.                              |
@@ -30,13 +30,13 @@ All HTTP client benchmarks are unified under a single entry point: `benches/http
 ### General Usage
 
 ```bash
-cargo bench --bench http_client [-- <benchmark> [args...]]
+cargo bench --bench http_client [-- <benchmark> | <criterion args>]
 ```
 
-Run help to inspect available subcommands:
+Run help to inspect available subcommands (`-- --help` shows Criterion's options):
 
 ```bash
-cargo bench --bench http_client -- --help
+cargo bench --bench http_client -- help
 ```
 
 ---
@@ -57,7 +57,7 @@ BENCH_TOTAL=20000 BENCH_CONCURRENCY=200 BENCH_CANCEL_RATE=0.20 cargo bench --ben
 - `BENCH_CONCURRENCY`: Maximum concurrent worker tasks (default: `100`).
 - `BENCH_CANCEL_RATE`: Ratio of requests cancelled in-flight (default: `0.20` for 20%).
 
-### 2. Micro-benchmarks (`criterion`)
+### 2. Micro-benchmarks (Criterion)
 
 Full statistical run (default when no subcommand is specified):
 
@@ -69,6 +69,13 @@ Fast run (reduced sampling iterations):
 
 ```bash
 cargo bench --bench http_client -- --quick
+```
+
+Any other argument is passed to Criterion, e.g. a name filter or a baseline:
+
+```bash
+cargo bench --bench http_client -- --quick http_methods/get
+cargo bench --bench http_client -- --save-baseline before
 ```
 
 HTML reports are generated automatically in `target/criterion/`.
@@ -129,7 +136,7 @@ tokio-console
 
 ### 5. Flamegraphs
 
-Pass `--profile-time <seconds>` directly to Criterion (do not prefix with `criterion`, as Criterion treats positional arguments as benchmark name filters); flamegraphs will be saved under `target/criterion/<group>/<benchmark>/profile/flamegraph.svg`:
+Pass `--profile-time <seconds>` to Criterion (optionally with a name filter); flamegraphs will be saved under `target/criterion/<group>/<benchmark>/profile/flamegraph.svg`:
 
 ```bash
 cargo bench --bench http_client -- --profile-time 5
