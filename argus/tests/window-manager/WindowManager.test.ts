@@ -52,20 +52,43 @@ describe("WindowManager Service", () => {
 
   it("should invoke create_child_window with current label as parent", async () => {
     const mockInvoke = vi.mocked(core.invoke);
-    mockInvoke.mockResolvedValueOnce(undefined as never);
+    mockInvoke.mockResolvedValueOnce("child_custom" as never);
 
     const program = Effect.gen(function* () {
       const wm = yield* WindowManager;
-      yield* wm.createChildFromCurrent("Child Title", "/panels/test");
+      return yield* wm.createChildFromCurrent(
+        "Child Title",
+        "/panels/test",
+        "child_custom",
+      );
     }).pipe(Effect.provide(WindowManagerLive));
 
-    await Effect.runPromise(program);
+    const label = await Effect.runPromise(program);
 
     expect(mockInvoke).toHaveBeenCalledWith("create_child_window", {
       parentLabel: "test_label",
       title: "Child Title",
       route: "/panels/test",
+      label: "child_custom",
     });
+    expect(label).toBe("child_custom");
+  });
+
+  it("should invoke focus_window with target label", async () => {
+    const mockInvoke = vi.mocked(core.invoke);
+    mockInvoke.mockResolvedValueOnce(true as never);
+
+    const program = Effect.gen(function* () {
+      const wm = yield* WindowManager;
+      return yield* wm.focusWindow("child_target");
+    }).pipe(Effect.provide(WindowManagerLive));
+
+    const result = await Effect.runPromise(program);
+
+    expect(mockInvoke).toHaveBeenCalledWith("focus_window", {
+      label: "child_target",
+    });
+    expect(result).toBe(true);
   });
 
   it("should invoke create_parent_window with title and route", async () => {

@@ -23,6 +23,10 @@ import { RightHeaderActions } from "./RightHeaderActions";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PanelManifest } from "@/types";
 import { Watermark } from "./Watermark";
+import { getChildWindowLabel } from "../../utils";
+import { WindowBootstrapper } from "@/services/window-bootstrap";
+import { getSystemRuntime } from "@/utils/getSystemRuntime";
+import { Effect } from "effect";
 
 const CENTRAL_STATE_KEY = "argus-central-dockview-state";
 
@@ -178,8 +182,25 @@ export const DockviewCentral = () => {
       } catch (e) {}
     });
 
-    const handleAdd = (e: Event) => {
-      const payload = (e as CustomEvent<OpenCentralParams & { groupId?: string }>).detail;
+    const handleAdd = async (e: Event) => {
+      const payload = (e as CustomEvent<OpenCentralParams & { groupId?: string; isReattaching?: boolean }>).detail;
+
+      // Single-instance check: if panel is detached in a sub-window, focus it (unless we are reattaching upon closing that subwindow)
+      if (!payload.isReattaching) {
+        const childLabel = getChildWindowLabel(payload.id);
+        const focusProgram = Effect.gen(function* () {
+          const wm = yield* WindowBootstrapper;
+          return yield* wm.focusWindow(childLabel);
+        });
+
+        const isFocused = await getSystemRuntime()
+          .runPromise(focusProgram)
+          .catch(() => false);
+
+        if (isFocused) {
+          return;
+        }
+      }
 
       const existing = dockview.getGroupPanel(payload.id);
       if (existing) {
@@ -312,15 +333,21 @@ export const DockviewCentral = () => {
         const payload = event.payload;
         if (payload?.panelLocation === "bottom-left") {
           window.dispatchEvent(
-            new CustomEvent(ADD_BOTTOM_LEFT_EVENT, { detail: payload }),
+            new CustomEvent(ADD_BOTTOM_LEFT_EVENT, {
+              detail: { ...payload, forceOpen: true },
+            }),
           );
         } else if (payload?.panelLocation === "bottom-right") {
           window.dispatchEvent(
-            new CustomEvent(ADD_BOTTOM_RIGHT_EVENT, { detail: payload }),
+            new CustomEvent(ADD_BOTTOM_RIGHT_EVENT, {
+              detail: { ...payload, forceOpen: true },
+            }),
           );
         } else {
           window.dispatchEvent(
-            new CustomEvent("argus:add-central", { detail: payload }),
+            new CustomEvent("argus:add-central", {
+              detail: { ...payload, isReattaching: true },
+            }),
           );
         }
       },

@@ -81,8 +81,20 @@ impl WindowManager {
         parent_label: &str,
         title: &str,
         route: &str,
-    ) -> Result<(), String> {
-        let label = format!("child_{}", Uuid::new_v4());
+        custom_label: Option<&str>,
+    ) -> Result<String, String> {
+        let label = custom_label
+            .map(|l| l.to_string())
+            .unwrap_or_else(|| format!("child_{}", Uuid::new_v4()));
+
+        // If window already exists, focus it instead of duplicating
+        if let Some(existing_win) = self.app_handle.get_webview_window(&label) {
+            let _ = existing_win.unminimize();
+            let _ = existing_win.show();
+            let _ = existing_win.set_focus();
+            return Ok(label);
+        }
+
         let db = self.app_handle.state::<DbManager>();
 
         db.execute_with_args(
@@ -100,8 +112,8 @@ impl WindowManager {
             .build()
             .map_err(|e| e.to_string())?;
 
-        self.setup_window_listeners(label, false);
-        Ok(())
+        self.setup_window_listeners(label.clone(), false);
+        Ok(label)
     }
 
     fn setup_window_listeners(&self, label: String, is_parent: bool) {

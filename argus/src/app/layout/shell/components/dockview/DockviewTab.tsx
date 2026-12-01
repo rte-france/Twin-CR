@@ -12,7 +12,7 @@ import type { DockviewPanelApi } from "dockview-core";
 import { FiLayout, FiSidebar, FiArrowDown, FiX } from "solid-icons/fi";
 import { Effect } from "effect";
 import { WindowBootstrapper } from "@/services/window-bootstrap";
-import { buildPanelRoute } from "../../utils";
+import { buildPanelRoute, getChildWindowLabel } from "../../utils";
 import { getSystemRuntime } from "@/utils/getSystemRuntime";
 
 interface CustomTabProps {
@@ -75,9 +75,11 @@ export const DockviewTab: Component<CustomTabProps> = (props) => {
       groupId: props.api.group?.id,
     });
 
+    const childLabel = getChildWindowLabel(id);
+
     const program = Effect.gen(function* () {
       const wm = yield* WindowBootstrapper;
-      yield* wm.createChildFromCurrent(title, targetRoute);
+      yield* wm.createChildFromCurrent(title, targetRoute, childLabel);
     });
 
     getSystemRuntime()

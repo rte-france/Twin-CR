@@ -179,6 +179,7 @@ pub fn run() {
             // windows
             windows::commands::create_parent_window,
             windows::commands::create_child_window,
+            windows::commands::focus_window,
             // http
             http::commands::get,
             http::commands::post,

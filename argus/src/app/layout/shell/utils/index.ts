@@ -14,6 +14,10 @@ import { WindowBootstrapper } from "@/services/window-bootstrap";
 
 import { DetachPanelOptions, PanelState } from "../types";
 
+export function getChildWindowLabel(panelId: string): string {
+  return `child_${panelId.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+}
+
 export function buildPanelRoute(options: DetachPanelOptions): string {
   const query = new URLSearchParams({
     detached: "true",
@@ -82,9 +86,11 @@ export const detachPanel = (
     panelLocation: location,
   });
 
+  const childLabel = getChildWindowLabel(id);
+
   const program = Effect.gen(function* () {
     const wm = yield* WindowBootstrapper;
-    yield* wm.createChildFromCurrent(title, targetRoute);
+    yield* wm.createChildFromCurrent(title, targetRoute, childLabel);
   });
 
   getSystemRuntime()

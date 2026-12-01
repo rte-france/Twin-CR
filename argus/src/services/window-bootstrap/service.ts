@@ -26,7 +26,9 @@ export class WindowBootstrapper extends Context.Tag("WindowBootstrapper")<
     readonly createChildFromCurrent: (
       title: string,
       route: string,
-    ) => Effect.Effect<void, WindowError>;
+      label?: string,
+    ) => Effect.Effect<string, WindowError>;
+    readonly focusWindow: (label: string) => Effect.Effect<boolean, WindowError>;
     readonly getParentLabel: () => Effect.Effect<string | null>;
     readonly getCurrentLabel: () => Effect.Effect<string>;
   }
@@ -42,19 +44,27 @@ export const WindowBootstrapperLive = Layer.succeed(
           ({ _tag: "WindowError", message: String(e) }) as WindowError,
       }),
 
-    createChildFromCurrent: (title, route) =>
+    createChildFromCurrent: (title, route, label) =>
       Effect.gen(function* () {
         const currentLabel = getCurrentWindow().label;
-        yield* Effect.tryPromise({
+        return yield* Effect.tryPromise({
           try: () =>
-            invoke("create_child_window", {
+            invoke<string>("create_child_window", {
               parentLabel: currentLabel,
               title,
               route,
+              label,
             }),
           catch: (e) =>
             ({ _tag: "WindowError", message: String(e) }) as WindowError,
         });
+      }),
+
+    focusWindow: (label) =>
+      Effect.tryPromise({
+        try: () => invoke<boolean>("focus_window", { label }),
+        catch: (e) =>
+          ({ _tag: "WindowError", message: String(e) }) as WindowError,
       }),
 
     getParentLabel: () =>
