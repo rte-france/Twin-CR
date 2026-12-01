@@ -15,8 +15,16 @@ import {
   type ParentComponent,
 } from "solid-js";
 import { isServer } from "solid-js/web";
+import { emit, listen } from "@tauri-apps/api/event";
 
 type Theme = "light" | "dark" | "one-dark" | "isa-101" | "system";
+
+export const THEME_CHANGED_EVENT = "argus:theme-changed";
+
+interface ThemeChangedPayload {
+  syncId: string;
+  theme: Theme;
+}
 
 interface ThemeContextType {
   theme: () => Theme;
@@ -49,6 +57,10 @@ export const ThemeProvider: ParentComponent<ThemeProviderProps> = (props) => {
     setThemeState(newTheme);
     if (!isServer) {
       localStorage.setItem(getStorageKey(), newTheme);
+      emit(THEME_CHANGED_EVENT, {
+        syncId: props.syncId,
+        theme: newTheme,
+      }).catch(console.error);
     }
   };
 
@@ -63,7 +75,20 @@ export const ThemeProvider: ParentComponent<ThemeProviderProps> = (props) => {
     };
 
     window.addEventListener("storage", handleStorageChange);
-    onCleanup(() => window.removeEventListener("storage", handleStorageChange));
+
+    const unlistenPromise = listen<ThemeChangedPayload>(
+      THEME_CHANGED_EVENT,
+      (event) => {
+        if (event.payload?.syncId === props.syncId && event.payload.theme) {
+          setThemeState(event.payload.theme);
+        }
+      },
+    );
+
+    onCleanup(() => {
+      window.removeEventListener("storage", handleStorageChange);
+      unlistenPromise.then((unlisten) => unlisten()).catch(() => {});
+    });
   });
 
   createEffect(() => {

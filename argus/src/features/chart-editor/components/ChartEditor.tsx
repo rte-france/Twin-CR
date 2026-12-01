@@ -42,7 +42,7 @@ import {
   CHART_SELECTION_CHANGED_EVENT,
   notifyChartSelectionChanged,
 } from "@/services/chart";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { listen } from "@tauri-apps/api/event";
 import { useAppMode } from "@/hooks/useAppMode";
 import { agGridCustomTheme } from "@/styles/agGridCustomTheme";
 import { ChartEditorProps } from "../types";
@@ -109,7 +109,7 @@ export const ChartEditor: Component<ChartEditorProps> = (props) => {
     window.addEventListener("chart-selection-added", handleSelectionEvent);
     window.addEventListener("chart-selection-cleared", handleSelectionEvent);
 
-    const unlistenPromise = getCurrentWindow().listen(
+    const unlistenPromise = listen(
       CHART_SELECTION_CHANGED_EVENT,
       () => loadSelection(),
     );

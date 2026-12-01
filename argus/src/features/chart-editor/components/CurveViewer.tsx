@@ -27,7 +27,7 @@ import { EstimItem, ScadaClient, ScadaHistoryItem, ScadaSseData } from "@/servic
 import { SelectionChart } from "./SelectionChart";
 import { ChartDataRow, ChartService, getUniqueKey, CHART_SELECTION_CHANGED_EVENT } from "@/services/chart";
 import { makeBackendClient } from "@/services/backend";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { listen } from "@tauri-apps/api/event";
 import { useAppMode } from "@/hooks/useAppMode";
 import { SimulationTime } from "@/services/time";
 
@@ -87,7 +87,7 @@ export const CurveViewer: Component<CurveViewerProps> = (props) => {
     window.addEventListener("chart-selection-added", handleSelectionEvent);
     window.addEventListener("chart-selection-cleared", handleSelectionEvent);
 
-    const unlistenPromise = getCurrentWindow().listen(
+    const unlistenPromise = listen(
       CHART_SELECTION_CHANGED_EVENT,
       (event: any) => {
         if (!event.payload?.chartId || event.payload.chartId === dId()) {
