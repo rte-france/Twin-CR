@@ -26,7 +26,7 @@ import { Mode } from "@/services/app-mode";
 import { EstimItem, ScadaClient, ScadaHistoryItem, ScadaSseData } from "@/services/scada/service";
 import { SelectionChart } from "./SelectionChart";
 import { ChartDataRow, ChartService, getUniqueKey } from "@/services/chart";
-import { makeBackendClient } from "@/services/http-client";
+import { makeBackendClient } from "@/services/backend";
 import { useAppMode } from "@/hooks/useAppMode";
 import { SimulationTime } from "@/services/time";
 

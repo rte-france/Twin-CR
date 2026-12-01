@@ -19,11 +19,9 @@ export {
   fetchManifestsFromRust,
 } from "./http-service/utils";
 export {
-  BackendRequestError,
-  makeBackendClient,
+  FetchRequestError,
   sseData,
   sseJsonStream,
-  type BackendClient,
 } from "./sse";
 export {
   ExtensionNotFoundError,

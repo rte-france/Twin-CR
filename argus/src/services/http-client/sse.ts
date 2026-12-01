@@ -8,8 +8,8 @@ co-simulation of power systems.
 
 import { Data, Effect, Option, Stream } from "effect";
 
-export class BackendRequestError extends Data.TaggedError(
-  "BackendRequestError",
+export class FetchRequestError extends Data.TaggedError(
+  "FetchRequestError",
 )<{
   readonly url: string;
   readonly cause: unknown;
@@ -46,7 +46,7 @@ export const sseData = <E>(
  * fails or ends when the server rejects the request or the stream is cancelled.
  * Interrupting the stream aborts the request.
  */
-export const sseJsonStream = <T>(url: string): Stream.Stream<T, BackendRequestError> =>
+export const sseJsonStream = <T>(url: string): Stream.Stream<T, FetchRequestError> =>
   Stream.unwrapScoped(
     Effect.gen(function* () {
       const controller = new AbortController();
@@ -58,77 +58,27 @@ export const sseJsonStream = <T>(url: string): Stream.Stream<T, BackendRequestEr
             headers: { Accept: "text/event-stream" },
             signal: controller.signal,
           }),
-        catch: (cause) => new BackendRequestError({ url, cause }),
+        catch: (cause) => new FetchRequestError({ url, cause }),
       });
       const body = response.body;
       if (!response.ok || !body) {
         return yield* Effect.fail(
-          new BackendRequestError({ url, cause: `HTTP status ${response.status}` }),
+          new FetchRequestError({ url, cause: `HTTP status ${response.status}` }),
         );
       }
 
       return sseData(
         Stream.fromReadableStream({
           evaluate: () => body,
-          onError: (cause) => new BackendRequestError({ url, cause }),
+          onError: (cause) => new FetchRequestError({ url, cause }),
         }),
       ).pipe(
         Stream.mapEffect((data) =>
           Effect.try({
             try: () => JSON.parse(data) as T,
-            catch: (cause) => new BackendRequestError({ url, cause }),
+            catch: (cause) => new FetchRequestError({ url, cause }),
           }),
         ),
       );
     }),
   );
-
-/** A backend reached through the Argus HTTP client, with the API of `GmClient` and `ScadaClient`. */
-export interface BackendClient {
-  /** GET `endpoint` (e.g. "/history/topic?min=0&max=10") and parse the body as JSON. */
-  readonly get: <T = any>(
-    endpoint: string,
-  ) => Effect.Effect<T, BackendRequestError>;
-  /** The events of the server-sent events `endpoint` (e.g. "/time"), each parsed as JSON. */
-  readonly sseStream: <T = any>(
-    endpoint: string,
-  ) => Stream.Stream<T, BackendRequestError>;
-}
-
-/**
- * The backend at `baseUrl`, with the same API as `GmClient` and `ScadaClient`
- * (endpoints relative to the backend) but through the Argus HTTP client
- * (window.fetch). `baseUrl` is evaluated on each request, so a backend
- * configured or moved later is picked up, e.g. on a retry.
- */
-export const makeBackendClient = (
-  baseUrl: Effect.Effect<string, unknown>,
-): BackendClient => {
-  const urlOf = (endpoint: string) =>
-    baseUrl.pipe(
-      Effect.map((base) => base.replace(/\/+$/, "") + endpoint),
-      Effect.mapError(
-        (cause) => new BackendRequestError({ url: endpoint, cause }),
-      ),
-    );
-
-  return {
-    get: <T = any>(endpoint: string) =>
-      urlOf(endpoint).pipe(
-        Effect.flatMap((url) =>
-          Effect.tryPromise({
-            try: async () => {
-              const response = await fetch(url);
-              if (!response.ok) throw new Error(`HTTP ${response.status}`);
-              return (await response.json()) as T;
-            },
-            catch: (cause) => new BackendRequestError({ url, cause }),
-          }),
-        ),
-      ),
-    sseStream: <T = any>(endpoint: string) =>
-      Stream.unwrap(
-        urlOf(endpoint).pipe(Effect.map((url) => sseJsonStream<T>(url))),
-      ),
-  };
-};
