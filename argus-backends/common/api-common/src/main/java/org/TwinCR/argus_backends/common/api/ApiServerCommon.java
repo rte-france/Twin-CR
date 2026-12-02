@@ -98,6 +98,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public abstract class ApiServerCommon {
@@ -451,7 +452,7 @@ public abstract class ApiServerCommon {
                 .setStyleProviderFactory(getSldStyleProviderFactory())
                 .setLabelProviderFactory(
                     (network, componentLibrary, layoutParams, svgParameters) ->
-                        new TitienDiagramLabelProvider(componentLibrary, layoutParams, svgParameters, network, showMeasurements))
+                        new TitienDiagramLabelProvider(componentLibrary, layoutParams, svgParameters, network, showMeasurements, staleMeasurementPredicate()))
                 .setLegendWriterFactory(getSldLegendWriterFactory());
 
             SingleLineDiagram.draw(GridModel.network, substationName, svgWriter, metadataWriter, params);
@@ -1667,6 +1668,11 @@ public abstract class ApiServerCommon {
 
     protected boolean showMeasurementsOnSld() {
         return false;
+    }
+
+    // Whether a measurement (by id) has not been refreshed recently, for labels not covered by a StyleProvider (busbar voltages)
+    protected Predicate<String> staleMeasurementPredicate() {
+        return measurementId -> false;
     }
 
     protected com.powsybl.sld.svg.LegendWriterFactory getSldLegendWriterFactory() {
