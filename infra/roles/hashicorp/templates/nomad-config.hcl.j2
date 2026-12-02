@@ -35,7 +35,7 @@ plugin "docker" {
   config {
     allow_privileged = true
     volumes { enabled = true }
-    infra_image = "{{ ansible_facts['default_ipv4']['address'] }}:5000/pause:3.3"
+    infra_image = "{{ hostvars[groups['nomad_servers'][0]]['ansible_facts']['default_ipv4']['address'] }}:5000/pause:3.3"
     pull_activity_timeout = "2m"
     # Garbage collect unused images after 24h (default is 3min)
     gc {
