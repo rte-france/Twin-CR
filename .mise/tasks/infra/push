@@ -114,4 +114,12 @@ for img in "${THIRD_PARTY_IMAGES[@]}"; do
     docker push -q "$TARGET_IMG" >/dev/null
 done
 
+# Nomad bridge network pause image (must be at registry root as pause:3.3)
+PAUSE_SRC="registry.k8s.io/pause:3.3"
+PAUSE_TARGET="${REGISTRY_HOST}/pause:3.3"
+echo "  -> Copying $PAUSE_SRC as $PAUSE_TARGET"
+docker pull -q "$PAUSE_SRC" >/dev/null
+docker tag "$PAUSE_SRC" "$PAUSE_TARGET"
+docker push -q "$PAUSE_TARGET" >/dev/null
+
 echo "==> All Twin-CR images pushed to registry successfully."
