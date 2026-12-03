@@ -9,6 +9,7 @@ co-simulation of power systems.
 package org.TwinCR.argus_backends.common.api;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -46,7 +47,7 @@ public class ClickhouseClient {
         String host = getEnvOrDefault("CLICKHOUSE_HOST", "localhost");
         String port = getEnvOrDefault("CLICKHOUSE_PORT", "8123");
 
-        this.clickhouseUrl = "http://" + host + ":" + port + "/";
+        this.clickhouseUrl = "http://" + host + ":" + port + "/?output_format_json_array_of_rows=1";
         this.clickhouseUsername = getEnvOrDefault("CLICKHOUSE_USERNAME", "");
         this.clickhousePassword = getEnvOrDefault("CLICKHOUSE_PASSWORD", "");
     }
@@ -77,7 +78,7 @@ public class ClickhouseClient {
         }
     }
 
-    private String performClickhouseRequest(String query) throws IOException, InterruptedException {
+    private HttpResponse<InputStream> sendClickhouseRequest(String query) throws IOException, InterruptedException {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
             .uri(URI.create(clickhouseUrl))
             .timeout(Duration.ofSeconds(10))
@@ -90,14 +91,29 @@ public class ClickhouseClient {
             builder.header("Authorization", "Basic " + encoded);
         }
 
-        HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<InputStream> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
 
         if (response.statusCode() != 200) {
-            throw new RuntimeException("ClickHouse query failed: " + response.body());
+            try (InputStream body = response.body()) {
+                throw new RuntimeException("ClickHouse query failed: " + new String(body.readAllBytes(), StandardCharsets.UTF_8));
+            }
         }
+        return response;
+    }
 
-        JsonNode root = mapper.readTree(response.body());
-        return mapper.writeValueAsString(root.get("data"));
+    /**
+     * Result of `query` as a stream, to be closed by the caller. A SELECT must end with `FORMAT JSONEachRow`: with
+     * `output_format_json_array_of_rows`, it is the JSON array of the rows, so that it can be sent as is (no parsing).
+     */
+    private InputStream streamClickhouseRequest(String query) throws IOException, InterruptedException {
+        return sendClickhouseRequest(query).body();
+    }
+
+    /** Result of `query` as a string (see {@link #streamClickhouseRequest}). */
+    private String performClickhouseRequest(String query) throws IOException, InterruptedException {
+        try (InputStream body = streamClickhouseRequest(query)) {
+            return new String(body.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     private String buildFullTableName(String tableName) {
@@ -110,7 +126,7 @@ public class ClickhouseClient {
      * timestamped at `minTime`, so that a value only published on change is drawn from the window start. This scans the
      * whole history before `minTime` which has a cost, so request it for one window only when fetching the history in chunks.
      */
-    public String queryHistory(String topic, double minTime, double maxTime, boolean initialValues)
+    public InputStream queryHistory(String topic, double minTime, double maxTime, boolean initialValues)
             throws IOException, InterruptedException {
         sqlProtection(topic);
 
@@ -139,9 +155,9 @@ public class ClickhouseClient {
                 "WHERE " + topicFilter + " AND " + timeField + " < " + minTime + " GROUP BY id " +
                 "UNION ALL " + window;
         }
-        String query = "SELECT id, v AS value, t AS " + timeField + " FROM (" + window + ") ORDER BY " + timeField + " FORMAT JSON";
+        String query = "SELECT id, v AS value, t AS " + timeField + " FROM (" + window + ") ORDER BY " + timeField + " FORMAT JSONEachRow";
 
-        return performClickhouseRequest(query);
+        return streamClickhouseRequest(query);
     }
 
     public String queryLatestActualMeasurements(Optional<String> topic) throws IOException, InterruptedException {
@@ -159,7 +175,7 @@ public class ClickhouseClient {
         if (topic.isPresent()) {
             query += "WHERE topic='" + topic.get() + "' ";
         }
-        query += "FORMAT JSON";
+        query += "FORMAT JSONEachRow";
 
         return performClickhouseRequest(query);
     }
@@ -172,57 +188,57 @@ public class ClickhouseClient {
 
         String query =
                 "SELECT id, value, time_sent, time_received FROM " + fullTableName + " FINAL " +
-                "WHERE destination='" + destination + "' AND topic='" + topic + "' FORMAT JSON";
+                "WHERE destination='" + destination + "' AND topic='" + topic + "' FORMAT JSONEachRow";
 
         return performClickhouseRequest(query);
     }
 
-    public String queryDynawoConstraints(double minTime, double maxTime) throws IOException, InterruptedException {
+    public InputStream queryDynawoConstraints(double minTime, double maxTime) throws IOException, InterruptedException {
         String fullTableName = buildFullTableName("DynawoConstraintEvent");
 
         String query =
                 "SELECT description, modelName, time, eventType FROM " + fullTableName + " " +
                 "WHERE time >= " + minTime + " " +
                 "AND time < " + maxTime + " " +
-                "ORDER BY time FORMAT JSON";
+                "ORDER BY time FORMAT JSONEachRow";
 
-        return performClickhouseRequest(query);
+        return streamClickhouseRequest(query);
     }
 
-    public String queryDynawoTimeline(double minTime, double maxTime) throws IOException, InterruptedException {
+    public InputStream queryDynawoTimeline(double minTime, double maxTime) throws IOException, InterruptedException {
         String fullTableName = buildFullTableName("DynawoTimelineEvent");
 
         String query =
                 "SELECT time, modelName, message FROM " + fullTableName + " " +
                 "WHERE time >= " + minTime + " " +
                 "AND time < " + maxTime + " " +
-                "ORDER BY time FORMAT JSON";
+                "ORDER BY time FORMAT JSONEachRow";
 
-        return performClickhouseRequest(query);
+        return streamClickhouseRequest(query);
     }
 
-    public String queryScadaCommands(double minTime, double maxTime) throws IOException, InterruptedException {
+    public InputStream queryScadaCommands(double minTime, double maxTime) throws IOException, InterruptedException {
         String fullTableName = buildFullTableName("SCADACommand");
 
         String query =
                 "SELECT time, command, command_source FROM " + fullTableName + " " +
                 "WHERE time >= " + minTime + " " +
                 "AND time < " + maxTime + " " +
-                "ORDER BY time FORMAT JSON";
+                "ORDER BY time FORMAT JSONEachRow";
 
-        return performClickhouseRequest(query);
+        return streamClickhouseRequest(query);
     }
 
-    public String queryGmCommands(double minTime, double maxTime) throws IOException, InterruptedException {
+    public InputStream queryGmCommands(double minTime, double maxTime) throws IOException, InterruptedException {
         String fullTableName = buildFullTableName("GameMasterCommand");
 
         String query =
                 "SELECT time, command, command_source FROM " + fullTableName + " " +
                 "WHERE time >= " + minTime + " " +
                 "AND time < " + maxTime + " " +
-                "ORDER BY time FORMAT JSON";
+                "ORDER BY time FORMAT JSONEachRow";
 
-        return performClickhouseRequest(query);
+        return streamClickhouseRequest(query);
     }
 
     private String fetchSimulationName() throws Exception {
@@ -291,7 +307,7 @@ public class ClickhouseClient {
         performClickhouseRequest(sb.toString());
     }
 
-    public String queryEstimatedValues(Optional<String> topic, double minTime, double maxTime) throws IOException, InterruptedException {
+    public InputStream queryEstimatedValues(Optional<String> topic, double minTime, double maxTime) throws IOException, InterruptedException {
         createEstimatedValuesTableIfNotExists();
         if (topic.isPresent()) {
             sqlProtection(topic.get());
@@ -303,8 +319,8 @@ public class ClickhouseClient {
         if (topic.isPresent()) {
             query += "topic='" + topic.get() + "' AND ";
         }
-        query += "time >= " + minTime + " AND time < " + maxTime + " ORDER BY time FORMAT JSON";
+        query += "time >= " + minTime + " AND time < " + maxTime + " ORDER BY time FORMAT JSONEachRow";
 
-        return performClickhouseRequest(query);
+        return streamClickhouseRequest(query);
     }
 }
