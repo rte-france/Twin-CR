@@ -32,7 +32,7 @@ job "traefik" {
       template {
         destination = "secrets/bundle.pem"
         data        = <<EOF
-{{ '{{' }} with secret "pki/issue/twincr-workloads" "common_name=traefik.{{ base_domain }}" "alt_names={{ public_host }},keycloak.{{ base_domain }},nomad.{{ base_domain }},consul.{{ base_domain }},vault.{{ base_domain }},registry.{{ base_domain }},s3.{{ base_domain }},auth.{{ base_domain }}" "ip_sans=127.0.0.1,{{ ansible_facts['default_ipv4']['address'] }}" "ttl=8760h" {{ '}}' }}
+{{ '{{' }} with secret "pki/issue/twincr-workloads" "common_name=traefik.{{ public_host }}" "alt_names={{ public_host }},*.{{ public_host }},*.s3.{{ public_host }}" "ip_sans=127.0.0.1,{{ ansible_facts['default_ipv4']['address'] }}" "ttl=8760h" {{ '}}' }}
 {{ '{{' }} .Data.certificate {{ '}}' }}
 {{ '{{' }} .Data.issuing_ca {{ '}}' }}
 {{ '{{' }} .Data.private_key {{ '}}' }}
@@ -48,41 +48,43 @@ tls:
       keyFile: "/secrets/bundle.pem"
 http:
   routers:
-    auth-redirect:
-      rule: "Host(`auth.{{ base_domain }}`)"
+    root-portal:
+      rule: "Host(`{{ public_host }}`) && Path(`/`)"
       entryPoints:
         - web
         - websecure
       middlewares:
-        - auth-redirect-middleware
+        - root-portal-redirect
       service: "noop@internal"
       tls: {}
     nomad-ui:
-      rule: "Host(`nomad.{{ base_domain }}`)"
+      rule: "Host(`nomad.{{ public_host }}`)"
       service: nomad-svc
       entryPoints:
         - web
         - websecure
       tls: {}
     consul-ui:
-      rule: "Host(`consul.{{ base_domain }}`)"
+      rule: "Host(`consul.{{ public_host }}`)"
       service: consul-svc
       entryPoints:
         - web
         - websecure
       tls: {}
     vault-ui:
-      rule: "Host(`vault.{{ base_domain }}`)"
+      rule: "Host(`vault.{{ public_host }}`)"
       service: vault-svc
       entryPoints:
         - web
         - websecure
       tls: {}
   middlewares:
-    auth-redirect-middleware:
+    root-portal-redirect:
       redirectRegex:
-        regex: "^https?://auth\\.[^/]+/(.*)"
-        replacement: "https://keycloak.{{ base_domain }}/$${1}"
+        # Keycloak's own Account Console: shows its login form when there is no session, the user's
+        # profile and an "Applications" tab (links to the other OIDC clients) once authenticated.
+        regex: "^https?://[^/]+/$"
+        replacement: "https://{{ public_host }}/keycloak/realms/twincr/account/"
         permanent: false
   services:
     nomad-svc:

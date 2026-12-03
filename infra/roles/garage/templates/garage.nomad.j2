@@ -23,7 +23,7 @@ job "garage" {
 
       tags = [
         "traefik.enable=true",
-        "traefik.http.routers.garage-s3.rule=Host(`s3.{{ base_domain }}`) || HostRegexp(`{subdomain:[a-zA-Z0-9-]+}.s3.{{ base_domain }}`)",
+        "traefik.http.routers.garage-s3.rule=Host(`s3.{{ public_host }}`) || HostRegexp(`{subdomain:[a-zA-Z0-9-]+}.s3.{{ public_host }}`)",
         "traefik.http.routers.garage-s3.entrypoints=web,websecure",
         "traefik.http.routers.garage-s3.tls=true",
         "traefik.http.services.garage-s3.loadbalancer.server.port=${NOMAD_PORT_s3_api}"
@@ -43,7 +43,7 @@ job "garage" {
 
       tags = [
         "traefik.enable=true",
-        "traefik.http.routers.garage-admin.rule=Host(`admin.garage.{{ base_domain }}`)",
+        "traefik.http.routers.garage-admin.rule=Host(`admin.garage.{{ public_host }}`)",
         "traefik.http.routers.garage-admin.entrypoints=web",
         "traefik.http.services.garage-admin.loadbalancer.server.port=${NOMAD_PORT_admin}"
       ]
@@ -80,11 +80,11 @@ rpc_secret = "{{ .Data.data.rpc_secret }}"
 [s3_api]
 s3_region = "garage"
 api_bind_addr = "0.0.0.0:3900"
-root_domain = ".s3.{{ base_domain }}"
+root_domain = ".s3.{{ public_host }}"
 
 [s3_web]
 bind_addr = "0.0.0.0:3902"
-root_domain = ".web.garage.{{ base_domain }}"
+root_domain = ".web.garage.{{ public_host }}"
 index = "index.html"
 
 [k2v_api]

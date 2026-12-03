@@ -70,7 +70,8 @@
           "client": {
             "account": [
               "manage-account",
-              "view-profile"
+              "view-profile",
+              "view-applications"
             ]
           }
         },
@@ -522,7 +523,8 @@
         "client": "account-console",
         "roles": [
           "manage-account",
-          "view-groups"
+          "view-groups",
+          "view-applications"
         ]
       }
     ]
@@ -845,13 +847,17 @@
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
       "redirectUris": [
+        "https://{{ public_host }}/lobby/*",
+        "https://{{ public_host }}/lobby",
         "twincr://login",
         "http://localhost:8005",
         "http://localhost:8005/*",
+        "http://localhost:8080/*",
         "http://localhost:1420/*"
       ],
       "webOrigins": [
         "*",
+        "https://{{ public_host }}",
         "http://localhost:1420",
         "http://localhost:8005"
       ],
@@ -902,14 +908,18 @@
     {
       "clientId": "vault-oidc",
       "name": "Vault OIDC Client",
+      "rootUrl": "http://{{ public_host }}:8200",
+      "baseUrl": "/ui",
       "enabled": true,
+      "alwaysDisplayInConsole": true,
       "protocol": "openid-connect",
       "publicClient": false,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
       "redirectUris": [
         "http://localhost:8250/oidc/callback",
-        "https://vault.{{ base_domain }}/ui/vault/auth/oidc/oidc/callback",
+        "https://vault.{{ public_host }}/ui/vault/auth/oidc/oidc/callback",
+        "http://{{ public_host }}:8200/ui/vault/auth/oidc/oidc/callback",
         "http://127.0.0.1:8200/ui/vault/auth/oidc/oidc/callback"
       ],
       "defaultClientScopes": [
@@ -926,16 +936,20 @@
     {
       "clientId": "nomad-oidc",
       "name": "Nomad OIDC Client",
+      "rootUrl": "http://{{ public_host }}:4646",
+      "baseUrl": "/ui",
       "enabled": true,
+      "alwaysDisplayInConsole": true,
       "protocol": "openid-connect",
       "publicClient": false,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
       "redirectUris": [
         "*",
+        "http://{{ public_host }}:4646/*",
         "http://localhost:4646/*",
         "http://127.0.0.1:4646/*",
-        "https://nomad.{{ base_domain }}/*",
+        "https://nomad.{{ public_host }}/*",
         "http://localhost:4649/oidc/callback"
       ],
       "defaultClientScopes": [
@@ -2734,6 +2748,7 @@
         ]
       },
       "realmRoles": [
+        "default-roles-twincr",
         "operator"
       ]
     },
@@ -2757,6 +2772,7 @@
         ]
       },
       "realmRoles": [
+        "default-roles-twincr",
         "operator"
       ]
     },
@@ -2783,6 +2799,7 @@
         ]
       },
       "realmRoles": [
+        "default-roles-twincr",
         "infra_admin",
         "operator"
       ]

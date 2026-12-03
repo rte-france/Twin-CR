@@ -44,31 +44,6 @@
     dest: /opt/keycloak/themes/
     mode: "0755"
 
-- name: Template Keycloak realm file
-  ansible.builtin.template:
-    src: realm.json.j2
-    dest: /opt/keycloak/config/realm.json
-    mode: "0644"
-
-- name: Template Keycloak job file
-  ansible.builtin.template:
-    src: keycloak.nomad.hcl.j2
-    dest: /tmp/keycloak.nomad.hcl
-
-- name: Deploy Keycloak via Nomad CLI
-  ansible.builtin.command: nomad job run /tmp/keycloak.nomad.hcl
-  register: nomad_run_keycloak
-  changed_when: "'Job registration successful' in nomad_run_keycloak.stdout"
-
-- name: Wait for Keycloak HTTP endpoint to be ready
-  ansible.builtin.uri:
-    url: "http://{{ ansible_facts['default_ipv4']['address'] }}:8081/realms/twincr/protocol/openid-connect/certs"
-    status_code: 200
-  environment: "{{ no_proxy_env }}"
-  register: keycloak_ready
-  until: keycloak_ready.status == 200
-  retries: 30
-  delay: 5
 
 - name: Read Vault token
   ansible.builtin.slurp:
@@ -85,6 +60,84 @@
         else (vault_root_token | default(vault_token | default('root')))
       }}
 
+- name: Template Keycloak realm file
+  ansible.builtin.template:
+    src: realm.json.j2
+    dest: /opt/keycloak/config/realm.json
+    mode: "0644"
+  register: realm_template
+
+- name: Check if Keycloak is already running
+  ansible.builtin.uri:
+    url: "http://{{ ansible_facts['default_ipv4']['address'] }}:8081/keycloak/realms/twincr/protocol/openid-connect/certs"
+    status_code: 200
+  environment: "{{ no_proxy_env }}"
+  register: keycloak_existing
+  failed_when: false
+
+# Keycloak's --import-realm skips realms that already exist in Postgres; drop the realm when realm.json changes so it re-imports cleanly.
+- name: Remove existing twincr realm before re-import when realm.json changed
+  ansible.builtin.shell: |
+    set -euo pipefail
+    KC_USER=$(vault kv get -field=admin_user secret/keycloak)
+    KC_PASS=$(vault kv get -field=admin_password secret/keycloak)
+    TOKEN=$(curl -s -X POST "http://{{ ansible_facts['default_ipv4']['address'] }}:8081/keycloak/realms/master/protocol/openid-connect/token" \
+      -d "client_id=admin-cli" -d "username=${KC_USER}" -d "password=${KC_PASS}" -d "grant_type=password" | jq -r .access_token)
+    if [ -n "$TOKEN" ] && [ "$TOKEN" != "null" ]; then
+      curl -sf -X DELETE -H "Authorization: Bearer ${TOKEN}" \
+        "http://{{ ansible_facts['default_ipv4']['address'] }}:8081/keycloak/admin/realms/twincr" || true
+    fi
+  args:
+    executable: /bin/bash
+  environment:
+    VAULT_ADDR: "http://127.0.0.1:8200"
+    VAULT_TOKEN: "{{ vault_root_token }}"
+    NO_PROXY: "*"
+    no_proxy: "*"
+  when:
+    - realm_template.changed
+    - (keycloak_existing.status | default(0)) == 200
+  changed_when: true
+
+- name: Template Keycloak job file
+  ansible.builtin.template:
+    src: keycloak.nomad.hcl.j2
+    dest: /tmp/keycloak.nomad.hcl
+
+- name: Deploy Keycloak via Nomad CLI
+  ansible.builtin.command: nomad job run /tmp/keycloak.nomad.hcl
+  register: nomad_run_keycloak
+  changed_when: "'Job registration successful' in nomad_run_keycloak.stdout"
+
+- name: Restart Keycloak when realm.json changed so --import-realm runs
+  ansible.builtin.command: nomad job restart -on-error=fail -yes keycloak
+  when:
+    - realm_template.changed
+    - (keycloak_existing.status | default(0)) == 200
+    - "'Job registration successful' not in nomad_run_keycloak.stdout"
+  changed_when: true
+
+- name: Wait for Keycloak HTTP endpoint to be ready
+  ansible.builtin.uri:
+    url: "http://{{ ansible_facts['default_ipv4']['address'] }}:8081/keycloak/realms/twincr/protocol/openid-connect/certs"
+    status_code: 200
+  environment: "{{ no_proxy_env }}"
+  register: keycloak_ready
+  until: keycloak_ready.status == 200
+  retries: 30
+  delay: 5
+
+- name: Wait for Keycloak ingress to be ready via Traefik
+  ansible.builtin.uri:
+    url: "https://{{ public_host | default('twincr.localhost') }}/keycloak/realms/twincr/.well-known/openid-configuration"
+    status_code: 200
+    validate_certs: false
+  environment: "{{ no_proxy_env }}"
+  register: keycloak_ingress_ready
+  until: keycloak_ingress_ready.status == 200
+  retries: 30
+  delay: 3
+
 - name: Enable OIDC auth method in Vault
   ansible.builtin.command: vault auth enable oidc
   environment: &vault_env
@@ -94,11 +147,19 @@
   failed_when: enable_vault_oidc.rc != 0 and "path is already in use" not in enable_vault_oidc.stderr
   changed_when: enable_vault_oidc.rc == 0
 
+- name: Retrieve Vault Internal CA certificate
+  ansible.builtin.command: vault read -field=certificate pki/cert/ca
+  environment: *vault_env
+  register: vault_internal_ca
+  changed_when: false
+
 - name: Configure Vault OIDC method pointing to Keycloak
   ansible.builtin.command: >
     vault write auth/oidc/config
-    jwks_url="http://{{ ansible_facts['default_ipv4']['address'] }}:8081/realms/twincr/protocol/openid-connect/certs"
-    bound_issuer="https://keycloak.{{ base_domain | default('localhost') }}/realms/twincr"
+    oidc_discovery_url="https://{{ public_host | default('twincr.localhost') }}/keycloak/realms/twincr"
+    oidc_discovery_ca_pem={{ vault_internal_ca.stdout | trim | quote }}
+    oidc_client_id="vault-oidc"
+    oidc_client_secret="{{ vault_oidc_secret | default('vault-oidc-secret') }}"
     default_role="admin"
   environment: *vault_env
   changed_when: false
@@ -117,19 +178,14 @@
 - name: Create Vault OIDC role for Keycloak users
   ansible.builtin.command: >
     vault write auth/oidc/role/admin
-    role_type="jwt"
+    role_type="oidc"
     user_claim="preferred_username"
-    bound_audiences="session-manager-client,vault-oidc"
+    bound_audiences="vault-oidc"
+    allowed_redirect_uris="http://localhost:8250/oidc/callback,https://vault.{{ public_host | default('twincr.localhost') }}/ui/vault/auth/oidc/oidc/callback,http://127.0.0.1:8200/ui/vault/auth/oidc/oidc/callback,http://{{ public_host | default('twincr.localhost') }}:8200/ui/vault/auth/oidc/oidc/callback"
     policies="infra-admin"
-    token_ttl="1h"
-    groups_claim=""
+    ttl="1h"
+    oidc_scopes="openid,profile,email,roles"
   environment: *vault_env
-  changed_when: false
-
-- name: Retrieve Vault Internal CA certificate
-  ansible.builtin.command: vault read -field=certificate pki/cert/ca
-  environment: *vault_env
-  register: vault_internal_ca
   changed_when: false
 
 - name: Template Nomad OIDC config
@@ -137,13 +193,14 @@
     dest: /tmp/nomad-oidc-config.json
     content: |
       {
-        "OIDCDiscoveryURL": "https://keycloak.{{ base_domain | default('localhost') }}/realms/twincr",
+        "OIDCDiscoveryURL": "https://{{ public_host | default('twincr.localhost') }}/keycloak/realms/twincr",
         "OIDCClientID": "nomad-oidc",
         "OIDCClientSecret": "{{ nomad_oidc_secret | default('nomad-oidc-secret') }}",
         "OIDCScopes": ["roles"],
         "AllowedRedirectURIs": [
           "http://localhost:4649/oidc/callback",
-          "https://nomad.{{ base_domain | default('localhost') }}/ui/settings/tokens",
+          "https://nomad.{{ public_host | default('twincr.localhost') }}/ui/settings/tokens",
+          "http://{{ public_host | default('twincr.localhost') }}:4646/ui/settings/tokens",
           "http://localhost:4646/ui/settings/tokens",
           "http://127.0.0.1:4646/ui/settings/tokens"
         ],
@@ -154,17 +211,20 @@
     mode: "0600"
 
 - name: Create or update Nomad OIDC Auth Method
-  ansible.builtin.command: >
-    nomad acl auth-method create
-    -name="keycloak"
-    -type="OIDC"
-    -default=true
-    -token-locality="global"
-    -max-token-ttl="24h"
-    -config=@/tmp/nomad-oidc-config.json
+  ansible.builtin.shell: |
+    if nomad acl auth-method info keycloak >/dev/null 2>&1; then
+      nomad acl auth-method update -config=@/tmp/nomad-oidc-config.json keycloak
+    else
+      nomad acl auth-method create \
+        -name="keycloak" \
+        -type="OIDC" \
+        -default=true \
+        -token-locality="global" \
+        -max-token-ttl="24h" \
+        -config=@/tmp/nomad-oidc-config.json
+    fi
   register: nomad_oidc_create
-  failed_when: nomad_oidc_create.rc != 0 and "already exists" not in nomad_oidc_create.stderr
-  changed_when: nomad_oidc_create.rc == 0
+  changed_when: true
 
 - name: Create Nomad Binding Rule for Keycloak admin users
   ansible.builtin.command: >

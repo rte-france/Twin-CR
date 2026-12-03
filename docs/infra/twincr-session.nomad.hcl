@@ -16,6 +16,15 @@
 # envs/docker-cmd-orchestrator.sh) after requesting the archive of the simulation, so the session, its services and logs remain
 # available until the session is stopped explicitly (nomad job stop, by the session manager). Its health check turns
 # critical when the orchestrator has exited.
+#
+# Adding a web UI to a session service (e.g. a future gamemaster frontend) at /sessions/<session_id>/<service>/:
+# the stripprefix middleware below removes the prefix before the app ever sees it, so a page generating root-absolute
+# links (e.g. /assets/main.js) 404s once past Traefik.
+#   - Preferred: build the frontend with relative asset/API paths, e.g. Vite `build: { base: "./" }` (or webpack
+#     `publicPath: "./"`). Then the prefix is irrelevant to the app and stripprefix below is all you need.
+#   - Only if the image is already built and can't be made relative: drop that service's stripprefix middleware
+#     (keep the PathPrefix router only) and pass the base path into the container instead, e.g.
+#     `PUBLIC_BASE_PATH = "/sessions/${var.session_id}/<service>"`, the same idea as Keycloak's KC_HTTP_RELATIVE_PATH.
 
 variable "session_id" {
   type        = string

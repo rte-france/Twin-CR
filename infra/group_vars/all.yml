@@ -8,13 +8,18 @@
 
 ---
 # Default configuration for dev environment
+# Short name of this Twin-CR instance, used as a subdomain of base_domain so several instances (e.g. staging and prod)
+# can share the same base_domain without colliding.
+infra_name: "twincr"
+# DNS domain managed by the operator: "localhost" for a local cluster (resolved by the dnsmasq job), else the real
+# domain of the deployment.
 base_domain: "localhost"
-# Public URL of the session manager and the sessions used by Argus, routed by Traefik by path: the session manager at
-# <public_url>/lobby, the sessions at <public_url>/sessions/<session>/<service>. https://localhost for a local cluster,
-# else the DNS name of the entry point of the cluster. Keycloak and the admin interfaces (nomad., consul., vault.,
-# registry., s3.) are on <name>.<base_domain>.
-public_url: "https://localhost"
-public_host: "{{ public_url | urlsplit('hostname') }}"
+# Single URL end users ever type: the session manager (lobby) and Keycloak are on paths of this host
+# (<public_url>/lobby, <public_url>/keycloak), the sessions at <public_url>/sessions/<session>/<service>. The admin
+# interfaces that users never need (nomad., consul., vault., registry., s3.) are one level further, on
+# <name>.<public_host>.
+public_host: "{{ infra_name }}.{{ base_domain }}"
+public_url: "https://{{ public_host }}"
 proxy_env:
   no_proxy: "localhost,127.0.0.1,::1,172.17.0.0/16,10.0.0.0/8"
   NO_PROXY: "localhost,127.0.0.1,::1,172.17.0.0/16,10.0.0.0/8"
