@@ -45,6 +45,7 @@ import com.powsybl.sld.model.coordinate.Direction;
 import com.powsybl.sld.model.nodes.BusNode;
 import com.powsybl.sld.model.nodes.EquipmentNode;
 import com.powsybl.sld.model.nodes.FeederNode;
+import com.powsybl.sld.model.nodes.Middle3WTNode;
 import com.powsybl.sld.model.nodes.Node;
 import com.powsybl.sld.model.nodes.NodeSide;
 import com.powsybl.sld.model.nodes.feeders.FeederTwLeg;
@@ -73,13 +74,18 @@ public class TitienDiagramLabelProvider extends AbstractLabelProvider {
 
     @Override
     public List<FeederInfo> getFeederInfos(FeederNode feederNode) {
-        if (withMeasurementLabelProvider) {
-            MeasurementLabelProvider labelProvider = new MeasurementLabelProvider(network, componentLibrary, layoutParameters, svgParameters);
-            return labelProvider.getFeederInfos(feederNode);
-        } else {
-            DefaultLabelProvider labelProvider = new DefaultLabelProvider(network, componentLibrary, layoutParameters, svgParameters);
-            return labelProvider.getFeederInfos(feederNode);
-        }
+        return feederInfoProvider().getFeederInfos(feederNode);
+    }
+
+    @Override
+    public List<FeederInfo> getFeederInfos(Middle3WTNode middle3WTNode) {
+        return feederInfoProvider().getFeederInfos(middle3WTNode);
+    }
+
+    private DefaultLabelProvider feederInfoProvider() {
+        return withMeasurementLabelProvider
+            ? new MeasurementLabelProvider(network, componentLibrary, layoutParameters, svgParameters)
+            : new DefaultLabelProvider(network, componentLibrary, layoutParameters, svgParameters);
     }
 
     @Override
