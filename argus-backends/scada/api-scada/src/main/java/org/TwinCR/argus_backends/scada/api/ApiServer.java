@@ -243,8 +243,7 @@ public class ApiServer extends ApiServerCommon {
                 double min = Double.parseDouble(params.get("min"));
                 double max = Double.parseDouble(params.get("max"));
 
-                String json = clickhouseClient.queryEstimatedValues(Optional.of(topic), min, max);
-                respondjson(resp, 200, json);
+                respondjson(resp, 200, clickhouseClient.queryEstimatedValues(Optional.of(topic), min, max));
             } catch (NumberFormatException e) {
                 respondError(resp, 400, "Invalid min/max parameters");
             }
