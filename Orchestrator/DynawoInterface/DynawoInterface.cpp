@@ -92,7 +92,7 @@ subprocess_(process_launcher) {
     const auto& working_dir = Orchestrator::get().getWorkingDir();
     const auto& config = Orchestrator::get().getConfig();
 
-    my_env_dynawo_path_ = working_dir / get_or_throw<std::string>(config, {"master", "myEnvDynawo_path"});
+    my_env_dynawo_path_ = working_dir / get_or_throw<std::string>(config, {"master", "dynawo_version"});
     if (!std::filesystem::exists(my_env_dynawo_path_)) {
         throw std::invalid_argument(std::string("Dynawo executable path (") + my_env_dynawo_path_.c_str() + ") not found");
     }
