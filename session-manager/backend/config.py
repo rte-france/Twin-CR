@@ -7,6 +7,7 @@ co-simulation of power systems.
 """
 
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -43,6 +44,25 @@ KEYCLOAK_HTTPS = os.getenv("KEYCLOAK_HTTPS", "false")
 NO_AUTH = os.getenv("NO_AUTH", "false")
 
 UPDATE_SESSION_STATE_TIMEOUT = 5
+
+# Nomad infrastructure: when NOMAD_ADDR is set, each session runs as a Nomad job (see services/nomad_service.py)
+# instead of the single set of session services of compose (CONFIGURATOR_CLIENT_ENDPOINT).
+NOMAD_ADDR = os.getenv("NOMAD_ADDR", "")
+NOMAD_TOKEN = os.getenv("NOMAD_TOKEN", "")  # Workload identity of the session manager job in the infrastructure
+# Nomad job of a session. Default: the file of the repository (native runs); the images copy it and set its path.
+SESSION_JOB_HCL = os.getenv(
+    "SESSION_JOB_HCL", str(Path(__file__).resolve().parents[2] / "docs" / "infra" / "twincr-session.nomad.hcl")
+)
+# HCL variable assignments added to each session job, one per line (e.g. registry = "10.0.0.1:5000")
+SESSION_JOB_VARIABLES = os.getenv("SESSION_JOB_VARIABLES", "").replace("\\n", "\n")
+# Startup of the session services (image pulls included) and initialization of the session
+SESSION_INIT_TIMEOUT = float(os.getenv("SESSION_INIT_TIMEOUT", "600"))
+# Public base URL of the session services in the Nomad infrastructure (Traefik routes of the session job), given to
+# Argus when joining a session: <SESSION_PUBLIC_URL>/session-<id>/<service>, e.g. https://localhost/sessions
+SESSION_PUBLIC_URL = os.getenv("SESSION_PUBLIC_URL", "")
+# Traefik as reached by the session manager (e.g. https://127.0.0.1 on its node), to wait at launch until the routes of
+# the session are live: the URLs given to Argus then answer when it joins. Not waited if empty.
+SESSION_ROUTER_URL = os.getenv("SESSION_ROUTER_URL", "")
 
 KEYCLOAK_VERIFY_TLS = os.getenv("KEYCLOAK_VERIFY_TLS","TRUE").casefold() == "true"
 SIMULATORS_PATH = os.getenv("SIMULATORS_PATH", "/home/session-manager/simulators")
