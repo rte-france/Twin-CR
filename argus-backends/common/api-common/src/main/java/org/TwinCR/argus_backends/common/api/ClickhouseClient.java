@@ -105,7 +105,13 @@ public class ClickhouseClient {
         return "`" + simName + "`.`" + tableName + "`";
     }
 
-    public String queryHistory(String topic, double minTime, double maxTime) throws IOException, InterruptedException {
+    /**
+     * Values of `topic` in [minTime, maxTime). With `initialValues`, also the latest value of each id before `minTime`,
+     * timestamped at `minTime`, so that a value only published on change is drawn from the window start. This scans the
+     * whole history before `minTime` which has a cost, so request it for one window only when fetching the history in chunks.
+     */
+    public String queryHistory(String topic, double minTime, double maxTime, boolean initialValues)
+            throws IOException, InterruptedException {
         sqlProtection(topic);
 
         String tableName;
@@ -122,16 +128,18 @@ public class ClickhouseClient {
         String fullTableName = buildFullTableName(tableName);
 
         String topicFilter = "topic='" + topic + "'";
-        String query =
-            "SELECT id, v AS value, t AS " + timeField + " FROM (" +
-                // Latest value in [0, minTime) (timestamped at minTime). Avoid losing data that is only published on change
+        // All values in [minTime, maxTime)
+        String window =
+            "SELECT id, value AS v, " + timeField + " AS t FROM " + fullTableName + " " +
+            "WHERE " + topicFilter + " AND " + timeField + " >= " + minTime + " AND " + timeField + " < " + maxTime;
+        if (initialValues) {
+            // Latest value in [0, minTime) (timestamped at minTime)
+            window =
                 "SELECT id, argMax(value, " + timeField + ") AS v, toFloat64(" + minTime + ") AS t FROM " + fullTableName + " " +
                 "WHERE " + topicFilter + " AND " + timeField + " < " + minTime + " GROUP BY id " +
-                "UNION ALL " +
-                // All values in [minTime, maxTime]
-                "SELECT id, value AS v, " + timeField + " AS t FROM " + fullTableName + " " +
-                "WHERE " + topicFilter + " AND " + timeField + " >= " + minTime + " AND " + timeField + " < " + maxTime +
-            ") ORDER BY " + timeField + " FORMAT JSON";
+                "UNION ALL " + window;
+        }
+        String query = "SELECT id, v AS value, t AS " + timeField + " FROM (" + window + ") ORDER BY " + timeField + " FORMAT JSON";
 
         return performClickhouseRequest(query);
     }
