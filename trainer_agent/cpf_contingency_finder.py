@@ -8,6 +8,8 @@ co-simulation of power systems.
 Continuation power flow (ANDES) on every N-1 branch contingency and on the load / generator group increases.
 For each case the maximum loading factor ``max_lambda`` is returned (lambda = 1 means a load increase of
 ``MAX_LOAD_INCREASE_FRACTION``, followed by the generation as in generation_dispatch.py): the smaller it is, the closer the case is to voltage collapse.
+The group cases follow the same rule before the CPF: the generation compensates the group's load (or wind / solar)
+change in proportion to its headroom, instead of leaving it to the slack.
 
 The pypowsybl network is converted to ANDES once per worker. A contingency is applied by opening the branch in ANDES
 (and the shunts that the conversion created for it), a group increase by changing the setpoints of its elements; the
@@ -29,7 +31,7 @@ from tqdm import tqdm
 from clusters import get_clusters
 from continuation_powerflow import run_dispatch_cpf
 from fast_cpf import install_fast_cpf
-from generation_dispatch import MAX_LOAD_INCREASE_FRACTION, read_generators
+from generation_dispatch import MAX_LOAD_INCREASE_FRACTION, distribute_load_increase, read_generators
 from pypowsybl_to_andes import pypowsybl_to_andes
 
 INCREASE_LOAD_PERCENT = 30
@@ -168,22 +170,51 @@ class CpfRunner:
         for bus_idx in islanded_bus_idx:
             self._switch_on(system.Slack, self.isolation_pin_by_bus_idx[bus_idx])
 
+    def _compensate_with_generation(self, load_increase_mw):
+        """Share a load increase (MW, negative for a decrease) between the controllable generators with the rule of
+        generation_dispatch.py, from the current state of the ANDES system: the generation follows the load as in the
+        CPF, and only what the generators cannot take is left to the slack."""
+        system = self.system
+        base_mva = system.config.mva
+        generator_names = np.asarray(system.PV.name.v)
+        load_names = np.asarray(system.PQ.name.v)
+        total_load_mw = system.PQ.p0.v[np.isin(load_names, self.load_ids) & (np.asarray(system.PQ.ue.v) > 0)].sum() * base_mva
+
+        generators = self.generators.copy()
+        for model, active_power_pu in ((system.PV, system.PV.p.v), (system.PQ, -system.PQ.p0.v)):
+            names = pd.Index(model.name.v)
+            known = names.isin(generators.index)
+            generators.loc[names[known], "target_p"] = active_power_pu[known] * base_mva
+            generators.loc[names[known], "connected"] = np.asarray(model.ue.v)[known] > 0
+        change_mw, _ = distribute_load_increase(generators, load_increase_mw, total_load_mw)
+
+        change_pu_of_pv = change_mw.reindex(generator_names).fillna(0.0).to_numpy() / base_mva
+        system.PV.p0.v[:] += change_pu_of_pv
+        system.PV.p.v[:] += change_pu_of_pv
+        system.PQ.p0.v[:] -= change_mw.reindex(load_names).fillna(0.0).to_numpy() / base_mva  # negative load
+
     def _increase_loads(self, load_ids, increase_fraction):
+        """Increase the loads of the group, the generation following as in the CPF."""
         load_in_group = np.isin(self.system.PQ.name.v, load_ids)
+        added_load_mw = self.system.PQ.p0.v[load_in_group].sum() * increase_fraction * self.system.config.mva
         self.system.PQ.p0.v[load_in_group] *= 1 + increase_fraction
         self.system.PQ.q0.v[load_in_group] *= 1 + increase_fraction
+        self._compensate_with_generation(added_load_mw)
 
     def _increase_generators(self, generator_ids, increase_fraction):
-        """Generators are capped at max_p. Voltage regulating generators are PV in ANDES, the others PQ (negative
-        load). The generators of the slack bus are aggregated in the Slack: they absorb the imbalance anyway."""
+        """Increase wind / solar generators (capped at max_p); the controllable generators decrease in proportion to
+        their headroom to compensate. Voltage regulating generators are PV in ANDES, the others PQ (negative load)."""
         base_mva = self.system.config.mva
+        added_generation_mw = 0.0
         for generator_id in generator_ids:
             increased_p_mw = min(self.generator_target_p_mw[generator_id] * (1 + increase_fraction),
                                  self.generator_max_p_mw[generator_id])
+            added_generation_mw += increased_p_mw - self.generator_target_p_mw[generator_id]
             increased_p_pu = increased_p_mw / base_mva
             self.system.PV.p0.v[np.asarray(self.system.PV.name.v) == generator_id] = increased_p_pu
             self.system.PV.p.v[np.asarray(self.system.PV.name.v) == generator_id] = increased_p_pu
             self.system.PQ.p0.v[np.asarray(self.system.PQ.name.v) == generator_id] = -increased_p_pu
+        self._compensate_with_generation(-added_generation_mw)  # more generation is less load to supply
 
     def _apply(self, kind, element_ids):
         increase_fraction = INCREASE_LOAD_PERCENT / 100.
