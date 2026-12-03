@@ -21,6 +21,7 @@ import { Home } from "./routes/home";
 import { Floating } from "./routes/floating";
 import { FloatingLayout } from "./layout/floating";
 import { Lobby } from "./routes/lobby";
+import { LocalLobby } from "./routes/local-lobby";
 
 const Routing = () => {
   const [windowInfo, setWindowInfo] = createSignal({
@@ -60,6 +61,7 @@ const Routing = () => {
       <Route path="/" component={() => <SignIn />} />
       <Route path="/sign-in" component={SignIn} />
       <Route path="/lobby" component={Lobby} />
+      <Route path="/local-lobby" component={LocalLobby} />
 
       <Route
         path="/home"
