@@ -144,7 +144,7 @@ class CpfRunner:
 
     def _disconnect_islanded_buses(self):
         """Buses no longer connected to the slack bus lose everything they host (loads, generators, shunts: a lost
-        generator is part of the contingency, the slack picks up its power). Each is then pinned by its out of service
+        generator is part of the contingency, the generators then follow the lost net load). Each is then pinned by its out of service
         slack, switched on, so that its voltage and angle stay defined and the Jacobian stays regular."""
         system = self.system
         bus_idx_values = list(system.Bus.idx.v)
@@ -165,10 +165,18 @@ class CpfRunner:
         missing_pins = [bus_idx for bus_idx in islanded_bus_idx if bus_idx not in self.isolation_pin_by_bus_idx]
         if missing_pins:
             raise RuntimeError(f"islanded buses {missing_pins} cannot be pinned: no isolation pin")
+        base_mva = system.config.mva
+        lost_net_load_mw = 0.0  # loads and batteries minus generation, of the devices still in service
+        for model, sign in ((system.PQ, 1.0), (system.PV, -1.0)):
+            on_islanded_bus = np.isin(np.asarray(model.bus.v), islanded_bus_idx) & (np.asarray(model.ue.v) > 0)
+            active_power_pu = system.PQ.p0.v if model is system.PQ else system.PV.p.v
+            lost_net_load_mw += sign * active_power_pu[on_islanded_bus].sum() * base_mva
         for model in (system.PQ, system.PV, system.Shunt):
             self._switch_off(model, np.isin(np.asarray(model.bus.v), islanded_bus_idx))
         for bus_idx in islanded_bus_idx:
             self._switch_on(system.Slack, self.isolation_pin_by_bus_idx[bus_idx])
+        # The generation follows the lost net load as in the CPF (a lost generator is a load increase)
+        self._compensate_with_generation(-lost_net_load_mw)
 
     def _compensate_with_generation(self, load_increase_mw):
         """Share a load increase (MW, negative for a decrease) between the controllable generators with the rule of
@@ -234,15 +242,16 @@ class CpfRunner:
             self._apply(kind, element_ids)
             self._discard_cached_factorizations()  # switching devices changes the Jacobian's sparsity pattern
             pf_converged = bool(self.system.PFlow.run()) 
-            cpf_converged = bool(run_dispatch_cpf(self.system, self.generators, self.load_ids, MAX_LOAD_INCREASE_FRACTION))
+            cpf_converged, weak_bus = run_dispatch_cpf(self.system, self.generators, self.load_ids, MAX_LOAD_INCREASE_FRACTION)
+            cpf_converged = bool(cpf_converged)
             converged = pf_converged and cpf_converged
             max_lambda = float(self.system.CPF.max_lam) if converged else 0.0
         except Exception as error:  # singular Jacobian, ... ANDES raises various errors on a broken network
             print(f"CPF failed for {case_name}: {error!r}")
-            converged, max_lambda = False, 0.0
+            converged, max_lambda, weak_bus = False, 0.0, None
         finally:
             self._restore_state()
-        return [case_name, max_lambda, converged]
+        return [case_name, max_lambda, weak_bus, converged]
 
 
 # Worker side. Pypowsybl networks cannot be pickled: each worker receives the network as an XIIDM string.
@@ -301,7 +310,7 @@ class CpfContingencyFinder:
             _initialize_worker(self.network.save_to_string("XIIDM"))
             results = [_run_case(case) for case in tqdm(cases)]
 
-        contingencies = pd.DataFrame(results, columns=["id", "max_lambda", "converged"]).set_index("id")
+        contingencies = pd.DataFrame(results, columns=["id", "max_lambda", "weak bus", "converged"]).set_index("id")
         contingencies["component_type"] = [
             get_component_type(self.network, contingency_id) for contingency_id in contingencies.index]
         return contingencies.sort_values("max_lambda")

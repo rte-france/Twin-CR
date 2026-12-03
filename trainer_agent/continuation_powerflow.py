@@ -66,7 +66,15 @@ def run_dispatch_cpf(system, generators, load_ids, load_increase_fraction=MAX_LO
     the generation (see ``dispatch_targets``): ``max_lam * load_increase_fraction`` is the largest load increase."""
     p0_target, q0_target, pg_target = dispatch_targets(system, generators, load_ids, load_increase_fraction)
     system.CPF.config.max_steps = MAX_CPF_STEPS
-    return system.CPF.run(p0_target=p0_target, q0_target=q0_target, pg_target=pg_target)
+    
+    converged = system.CPF.run(p0_target=p0_target, q0_target=q0_target, pg_target=pg_target)
+
+    lam = system.CPF.lam
+    nose = np.argmax(lam)
+
+    # Weakest bus = largest voltage drop from base to nose.
+    weak = np.argmax(system.CPF.V[:, 0] - system.CPF.V[:, nose])
+    return converged, system.Bus.name.v[weak]
 
 
 def continuation_powerflow(net, plot=False):
@@ -77,7 +85,7 @@ def continuation_powerflow(net, plot=False):
     ss.PFlow.run()
 
     install_fast_cpf(ss)  # factorize only the sparse Jacobian instead of the bordered one (~9x faster)
-    run_dispatch_cpf(ss, read_generators(net), net.get_loads().index)
+    converged, weak_bus = run_dispatch_cpf(ss, read_generators(net), net.get_loads().index)
 
     if plot:
         lam = ss.CPF.lam
@@ -86,16 +94,16 @@ def continuation_powerflow(net, plot=False):
         # Weakest bus = largest voltage drop from base to nose.
         weak = np.argmax(ss.CPF.V[:, 0] - ss.CPF.V[:, nose])
         
-        # fig, ax = plt.subplots()
-        # ax.plot(lam, ss.CPF.V[weak, :], 'k-', linewidth=1.2)
-        # ax.plot(lam[nose], ss.CPF.V[weak, nose], 'r*', markersize=10)
-        # ax.set_xlabel(r'$\lambda$')
-        # ax.set_ylabel(f'|V| at Bus {ss.Bus.idx.v[weak]} (pu)')
-        # ax.grid(True, alpha=0.3)
-        # fig.tight_layout()
-        # plt.show()
+        fig, ax = plt.subplots()
+        ax.plot(lam, ss.CPF.V[weak, :], 'k-', linewidth=1.2)
+        ax.plot(lam[nose], ss.CPF.V[weak, nose], 'r*', markersize=10)
+        ax.set_xlabel(r'$\lambda$')
+        ax.set_ylabel(f'|V| at Bus {ss.Bus.idx.v[weak]} (pu)')
+        ax.grid(True, alpha=0.3)
+        fig.tight_layout()
+        plt.show()
 
-    return ss.CPF.max_lam, ss.Bus.idx.v[weak]
+    return ss.CPF.max_lam, weak_bus
 
 
 if __name__ == "__main__":

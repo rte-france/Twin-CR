@@ -37,8 +37,10 @@ regulates its own bus.
 """
 
 import warnings
+from collections import Counter
 
 import andes
+import networkx as nx
 import numpy as np
 import pandas as pd
 
@@ -75,12 +77,52 @@ class ConversionReport:
         return "\n".join(lines)
 
 
+def _add_isolation_pins(context, network, slack_bus_id: str) -> None:
+    """
+    Out of service Slack named ``pin@<bus id>`` on every bus that is cut off from the slack bus by opening one branch:
+    the buses outside the slack's 2-edge-connected component (a branch in parallel with another one is never a
+    bridge). Switching it on gives an island of that bus its own voltage and angle reference.
+    """
+    branches = pd.concat([
+        network.get_lines(attributes=["bus1_id", "bus2_id"]),
+        network.get_2_windings_transformers(attributes=["bus1_id", "bus2_id"]),
+    ])
+    branches = branches[branches["bus1_id"].isin(context.andes_bus_index_by_bus_id)
+                        & branches["bus2_id"].isin(context.andes_bus_index_by_bus_id)
+                        & (branches["bus1_id"] != branches["bus2_id"])]
+    branch_count_by_bus_pair = Counter(frozenset(pair) for pair in zip(branches["bus1_id"], branches["bus2_id"]))
+    graph = nx.Graph()
+    graph.add_nodes_from(context.andes_bus_index_by_bus_id)
+    graph.add_edges_from(tuple(pair) for pair in branch_count_by_bus_pair)
+    bridges = [bridge for bridge in nx.bridges(graph) if branch_count_by_bus_pair[frozenset(bridge)] == 1]
+    graph.remove_edges_from(bridges)
+    buses_with_slack_connection = nx.node_connected_component(graph, slack_bus_id)
+
+    for bus_id in context.andes_bus_index_by_bus_id:
+        if bus_id in buses_with_slack_connection:
+            continue
+        bus_angle_rad = float(np.radians(context.main_component_buses.at[bus_id, "v_angle"])) if context.has_solution else 0.0
+        context.system.add(
+            "Slack",
+            {
+                "name": f"pin@{bus_id}",
+                "u": 0,
+                "bus": context.bus_index(bus_id),
+                "Vn": context.bus_nominal_kv(bus_id),
+                "v0": context.solved_voltage_pu(bus_id),
+                "a0": 0.0 if np.isnan(bus_angle_rad) else bus_angle_rad,
+            },
+        )
+    context.report.count("isolation pins (out of service slacks)", len(context.andes_bus_index_by_bus_id) - len(buses_with_slack_connection))
+
+
 def pypowsybl_to_andes(
     network,
     slack_bus_id: str | None = None,
     base_mva: float = 100.0,
     frequency_hz: float = 50.0,
     initialize_from_solution: bool = True,
+    add_isolation_pins: bool = False,
 ):
     """
     Convert a pypowsybl network to an ANDES system, ready for ``system.PFlow.run()``.
@@ -96,6 +138,10 @@ def pypowsybl_to_andes(
         bus (``ComponentResult.reference_bus_id``).
     base_mva, frequency_hz
         System base and frequency.
+    add_isolation_pins
+        Add an out of service Slack named ``pin@<bus id>`` on every bus that opening a single branch can cut off from
+        the slack bus (see ``_add_isolation_pins``). Switching one on fixes the voltage and angle of a bus left
+        without branches, which would otherwise make the power flow Jacobian singular.
     initialize_from_solution
         Start ANDES from the bus voltages and angles stored in the network (when available).
 
@@ -110,7 +156,8 @@ def pypowsybl_to_andes(
     system.config.mva = base_mva
     system.config.freq = frequency_hz
     system.PQ.config.pq2z = 0  # keep loads at constant power, like pypowsybl
-
+    system.PV.config.pv2pq = 1
+    
     buses = network.get_buses()
     main_component_buses = buses[buses["synchronous_component"] == 0]
     nominal_voltage_kv_by_level = network.get_voltage_levels()["nominal_v"]
@@ -155,6 +202,8 @@ def pypowsybl_to_andes(
     _add_vsc_stations(context, network)
     _add_lines(context, network)
     _add_two_windings_transformers(context, network)
+    if add_isolation_pins:
+        _add_isolation_pins(context, network, slack_bus_id)
     _warn_about_unsupported_elements(context, network)
 
     system.setup()
