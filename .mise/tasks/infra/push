@@ -32,8 +32,8 @@ REGISTRY_PROTO="http"
 REGISTRY_CURL_OPT=(--noproxy "*")
 if curl -s "${REGISTRY_CURL_OPT[@]}" -f "http://${REGISTRY_HOST}/v2/" >/dev/null 2>&1; then
     REGISTRY_PROTO="http"
-elif curl -s "${REGISTRY_CURL_OPT[@]}" -k -f -H "Host: registry.localhost" "https://127.0.0.1/v2/" >/dev/null 2>&1; then
-    REGISTRY_HOST="registry.localhost"
+elif curl -s "${REGISTRY_CURL_OPT[@]}" -k -f -H "Host: registry.twincr.localhost" "https://127.0.0.1/v2/" >/dev/null 2>&1; then
+    REGISTRY_HOST="registry.twincr.localhost"
     REGISTRY_PROTO="https"
     REGISTRY_CURL_OPT=(--noproxy "*" -k)
 fi
@@ -114,12 +114,13 @@ for img in "${THIRD_PARTY_IMAGES[@]}"; do
     docker push -q "$TARGET_IMG" >/dev/null
 done
 
-# Nomad bridge network pause image (must be at registry root as pause:3.3)
-PAUSE_SRC="registry.k8s.io/pause:3.3"
-PAUSE_TARGET="${REGISTRY_HOST}/pause:3.3"
-echo "  -> Copying $PAUSE_SRC as $PAUSE_TARGET"
-docker pull -q "$PAUSE_SRC" >/dev/null
-docker tag "$PAUSE_SRC" "$PAUSE_TARGET"
-docker push -q "$PAUSE_TARGET" >/dev/null
+# Nomad bridge network pause image (must be at registry root as pause:3.3) and dnsmasq of the infrastructure
+for src in registry.k8s.io/pause:3.3 4km3/dnsmasq:latest; do
+    target="${REGISTRY_HOST}/${src#registry.k8s.io/}"
+    echo "  -> Copying $src as $target"
+    docker pull -q "$src" >/dev/null
+    docker tag "$src" "$target"
+    docker push -q "$target" >/dev/null
+done
 
 echo "==> All Twin-CR images pushed to registry successfully."
