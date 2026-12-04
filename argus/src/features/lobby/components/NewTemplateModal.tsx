@@ -916,6 +916,33 @@ export function NewTemplateModal(props: NewTemplateModalProps) {
                   </span>
                 </div>
 
+                <div class="flex flex-col">
+                  <div class="flex gap-1">
+                    <button
+                      type="button"
+                      class="flex-1 border border-gray-300 rounded px-2 py-1 text-left text-xs"
+                      onClick={() => pickSynopticFolder()}
+                    >
+                      {synopticFolder()
+                        ? `${synopticFolder()!.name}/ (${synopticFolder()!.files.length} files)`
+                        : "Select synoptics folder"}
+                    </button>
+                    <Show when={synopticFolder()}>
+                      <button
+                        type="button"
+                        class="border border-gray-300 rounded px-2 py-1 text-xs text-gray-500 hover:text-red-600"
+                        onClick={() => setSynopticFolder(undefined)}
+                        title="Clear selection"
+                      >
+                        ✕
+                      </button>
+                    </Show>
+                  </div>
+                  <span class="mt-0.5 text-[11px] leading-snug text-gray-400">
+                    Synoptic diagrams of the argus Synoptic window
+                  </span>
+                </div>
+
                 <label class="text-xs text-gray-500">Automata commands</label>
                 <textarea
                   class="border border-gray-300 rounded px-2 py-1 text-xs font-mono"
