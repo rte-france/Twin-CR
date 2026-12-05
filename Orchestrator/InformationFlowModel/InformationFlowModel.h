@@ -12,6 +12,7 @@ co-simulation of power systems.
 #include "CommunicationElements.h"
 #include "Information.h"
 #include "NetworkGraph.h"
+#include "Orchestrator.h"
 #include "SerialisationHelper.h"
 #include "ClickHouseLogger.h"
 
@@ -61,6 +62,13 @@ class InformationFlowModel {
          * If mode is set to Execute, it is parsed and actually implemented
          */
         void addCharacteristicsToNode(const std::string& node_name, const nlohmann::json::basic_json::value_type& characteristics, Mode mode=Mode::Execute) {
+            if (mode == Mode::Execute && mustHandOverToMainThread()) {
+                // A live Game Master command arrives on the NATS thread while the main thread propagates messages through
+                // these elements: apply it on the main thread, at the current simulation time (validation already ran here)
+                Orchestrator::get().scheduleEvent(Orchestrator::get().getCurrentTime(),
+                    makeCallback<&InformationFlowModel::addCharacteristicsToNode>(this, node_name, nlohmann::json(characteristics), mode));
+                return;
+            }
             std::lock_guard<std::mutex> lock(mutex_);
             network_graph_->addCharacteristicsToNode(node_name, characteristics, mode);
         }
@@ -71,6 +79,11 @@ class InformationFlowModel {
          * If mode is set to Execute, it is parsed and actually implemented
          */
         void addCharacteristicsToLink(const std::string& source, const std::string& destination, const nlohmann::json::basic_json::value_type& characteristics, Mode mode=Mode::Execute) {
+            if (mode == Mode::Execute && mustHandOverToMainThread()) {
+                Orchestrator::get().scheduleEvent(Orchestrator::get().getCurrentTime(),
+                    makeCallback<&InformationFlowModel::addCharacteristicsToLink>(this, source, destination, nlohmann::json(characteristics), mode));
+                return;
+            }
             std::lock_guard<std::mutex> lock(mutex_);
             network_graph_->addCharacteristicsToLink(source, destination, characteristics, mode);
         }
@@ -95,6 +108,16 @@ class InformationFlowModel {
             return network_graph_->getNodeConfig(node_name);
         }
 
+        nlohmann::json getNodeState(const std::string& node_name) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            return network_graph_->getNodeState(node_name);
+        }
+
+        nlohmann::json getLinkState(const std::string& source, const std::string& destination) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            return network_graph_->getLinkState(source, destination);
+        }
+
         nlohmann::json getPathConfig(const std::string& source, const std::string& destination) {
             std::lock_guard<std::mutex> lock(mutex_);
             return network_graph_->getPathConfig(source, destination);
@@ -106,7 +129,16 @@ class InformationFlowModel {
         }
 
     private:
+        /**
+         * True when called from another thread than the simulation thread while the simulation runs. While it is
+         * paused the main thread propagates nothing, so changes are applied at once (and are visible to getters).
+         */
+        static bool mustHandOverToMainThread() {
+            return !Orchestrator::get().isMainThread() && !Orchestrator::get().isPaused();
+        }
+
         void initSubscriptions();
+        void loadPlugins();
 
         std::unique_ptr<NetworkGraph> network_graph_;
         std::mutex mutex_;

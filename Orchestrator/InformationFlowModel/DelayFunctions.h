@@ -12,16 +12,24 @@ co-simulation of power systems.
 #include "Information.h"
 #include "SerialisationHelper.h"
 
+#include <nlohmann/json.hpp>
 #include <random>
 
 /**
- * Abstract class for delay functions. Any delay function is expected to have an apply(info) method which modifies the time_received of an InformationReceived
+ * Abstract class for delay functions (part of the frozen model interface, see FunctionRegistry.h).
+ * Any delay function is expected to have an apply(info) method which modifies the time_received of an InformationReceived.
+ *
+ * Composition rule: delays of the elements of a path add up (each element shifts time_received by its own draw).
+ * Causality rule: a delay function must never move time_received backwards.
  */
 class DelayFunction {
     public:
         virtual ~DelayFunction() = default;
 
         virtual void apply(InformationReceived& info) = 0;
+
+        /** Live state of the function (for the Game Master view and logs). Empty for memoryless functions. */
+        virtual nlohmann::json state() const { return nlohmann::json::object(); }
 
         template<class Archive>
         void serialize(Archive& ar) {
@@ -30,6 +38,11 @@ class DelayFunction {
 };
 SER20_REGISTER_TYPE(DelayFunction);  // Necessary for polymorphic types
 CHECK_SERIALIZABLE(DelayFunction);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Legacy functions of the core: {"type": "fixed", "delay": 0.1} and {"type": "gauss", "mean": 0.1, "stddev": 0.01}.
+// The bundled models (Orchestrator/ifm-models) replace them under the same names with a superset of the syntax.
+// ---------------------------------------------------------------------------------------------------------------------
 
 class FixedDelay: public DelayFunction {
     public:
@@ -74,16 +87,5 @@ class GaussianDelay: public DelayFunction {
 };
 SER20_REGISTER_TYPE(GaussianDelay);  // Necessary for polymorphic types
 CHECK_SERIALIZABLE(GaussianDelay);
-
-enum class DelayFunctions {
-    FixedDelay,
-    GaussianDelay
-};
-
-[[maybe_unused]] static DelayFunctions stringToDelayFunction(const std::string& str) {
-    if (str == "fixed") return DelayFunctions::FixedDelay;
-    if (str == "gauss") return DelayFunctions::GaussianDelay;
-    throw std::invalid_argument("Unknown delay function type " + str);
-}
 
 #endif // DELAY_FUNCTIONS_H

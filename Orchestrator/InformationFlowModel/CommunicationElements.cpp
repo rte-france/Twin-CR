@@ -7,11 +7,11 @@ co-simulation of power systems.
 */
 
 #include "CommunicationElements.h"
-#include "DelayFunctions.h"
-#include "DropFunctions.h"
+#include "FunctionRegistry.h"
 #include "NetworkGraph.h"
 #include "Orchestrator.h"
 #include "../utils/JsonExtension.h"
+#include <cmath>
 #include <cstdlib>
 #include <memory>
 
@@ -31,29 +31,15 @@ void CommunicationElement::setDelayFunction(const nlohmann::json::basic_json::va
     }
 
     try {
-        std::string delay_type = config["type"];
-
-        switch (stringToDelayFunction(delay_type)) {
-            case DelayFunctions::FixedDelay: {
-                double delay = config["delay"];
-                if (mode == Mode::Execute)
-                    delay_function_ = std::make_shared<FixedDelay>(delay);
-                break;
-            }
-            case DelayFunctions::GaussianDelay: {
-                double mean = get_or_default(config, {"mean"}, 1.0);
-                double stddev = get_or_default(config, {"stddev"}, 1.0);
-                if (mode == Mode::Execute)
-                    delay_function_ = std::make_shared<GaussianDelay>(mean, stddev, seed_ + 1);
-                break;
-            }
+        // The registry (core legacy functions, bundled models or plugins) builds the function from its JSON "type"
+        ifm::FunctionContext context{streamSeed(1), Orchestrator::get().getCurrentTime()};
+        auto delay_function = ifm::DelayFunctionRegistry::get().create(config, context);
+        if (mode == Mode::Execute) {
+            delay_function_ = delay_function;
+            delay_function_config_ = config;
         }
-    } catch (const nlohmann::detail::type_error& e) {
+    } catch (const nlohmann::detail::exception& e) {
         throw std::invalid_argument("Invalid config: " + std::string(e.what()) + " in:\n" + config.dump());
-    }
-
-    if (mode == Mode::Execute) {
-        delay_function_config_ = config;
     }
 }
 
@@ -61,37 +47,51 @@ void CommunicationElement::setDropFunction(const nlohmann::json::basic_json::val
     if (config.empty()) {
         drop_function_.reset();
         drop_function_config_ = {};
+        availability_generation_++;
+        setAvailable(true);
         return;
     }
 
     try {
-        std::string drop_type = config["type"];
-
-        switch (stringToDropFunction(drop_type)) {
-            case DropFunctions::FixedDrop: {
-                bool value = config["value"];
-                if (mode == Mode::Execute) {
-                    drop_function_ = std::make_shared<FixedDrop>(value);
-                    setAvailable(!(*drop_function_)->makesUnavailable());
-                }
-                break;
-            }
-            case DropFunctions::RandomDrop: {
-                double drop_rate = config["value"];
-                if (mode == Mode::Execute) {
-                    drop_function_ = std::make_shared<RandomDrop>(drop_rate, seed_ + 2);
-                    setAvailable(!(*drop_function_)->makesUnavailable());
-                }
-                break;
-            }
+        ifm::FunctionContext context{streamSeed(2), Orchestrator::get().getCurrentTime()};
+        auto drop_function = ifm::DropFunctionRegistry::get().create(config, context);
+        if (mode == Mode::Execute) {
+            drop_function_ = drop_function;
+            drop_function_config_ = config;
+            availability_generation_++;
+            setAvailable(!drop_function->makesUnavailable());
+            rescheduleAvailabilityProcess();
         }
-    } catch (const nlohmann::detail::type_error& e) {
+    } catch (const nlohmann::detail::exception& e) {
         throw std::invalid_argument("Invalid config: " + std::string(e.what()) + " in:\n" + config.dump());
     }
+}
 
-    if (mode == Mode::Execute) {
-        drop_function_config_ = config;
-    }
+void CommunicationElement::rescheduleAvailabilityProcess() {
+    if (!drop_function_) return;
+    double now = Orchestrator::get().getCurrentTime();
+    double next = (*drop_function_)->nextAvailabilityTransition(now);
+    if (!std::isfinite(next)) return;
+    Orchestrator::get().scheduleEvent(next, makeCallback<&CommunicationElement::onAvailabilityCheck>(this, availability_generation_));
+}
+
+void CommunicationElement::onAvailabilityCheck(uint64_t generation) {
+    // Runs on the main simulation thread (orchestrator callback). A scenario command may replace the drop function
+    // from another thread (ScenarioHandler applies immediate changes even when the simulation is paused); the
+    // generation counter discards callbacks armed for a previous function, and the local copy keeps the function
+    // alive while it is used (same discipline as propagateInformation, which does not take the IFM mutex either).
+    if (generation != availability_generation_ || !drop_function_) return;
+    std::shared_ptr<DropFunction> drop_function = *drop_function_;
+    double now = Orchestrator::get().getCurrentTime();
+    setAvailable(drop_function->availableAt(now));
+    rescheduleAvailabilityProcess();
+}
+
+nlohmann::json CommunicationElement::getElementState() const {
+    nlohmann::json state = {{"available", available_}};
+    if (delay_function_) state["delay_function"] = (*delay_function_)->state();
+    if (drop_function_) state["drop_function"] = (*drop_function_)->state();
+    return state;
 }
 
 void CommunicationElement::addCorruptionFunction(const nlohmann::json::basic_json::value_type& config, Mode mode) {
@@ -100,7 +100,7 @@ void CommunicationElement::addCorruptionFunction(const nlohmann::json::basic_jso
     try {
         std::string corruption_type = config["type"];
         double corruption_likelihood = get_or_default(config, {"likelihood"}, 1.0);
-        size_t seed = seed_ + 3 + corruption_functions_.size();
+        size_t seed = streamSeed(3 + corruption_functions_.size());
 
         switch (stringToCorruptionFunction(corruption_type)) {
             case CorruptionFunctions::NoCorruption:
@@ -233,14 +233,21 @@ void MonitoredPath::updateAvailability() {
     }
 
     if (!available_ && all_available) {  // Send CG when path becomes available (and was unavailable before)
-        Orchestrator::get().emit(ControlSent("CG", 0, Orchestrator::get().getCurrentTime(), destination_, path_, "CG",
+        double now = Orchestrator::get().getCurrentTime();
+        ControlSent cg("CG", 0, now, destination_, path_, "CG",
             tase2::Tase2Extension(
                 "CG",
                 tase2::SignalisationType::CG,
                 tase2::CAUSE_SPONTANEOUS,
                 tase2::QUALITY_VALIDITY_GOOD,
                 false
-            )));
+            ));
+        if (Orchestrator::get().isMainThread()) {
+            Orchestrator::get().emit(cg);
+        } else {
+            // Availability changed by a Game Master command applied while paused: emit() is reserved to the main thread
+            Orchestrator::get().emitLater(std::move(cg), now);
+        }
     }
     available_ = all_available;
 }
