@@ -11,10 +11,16 @@ co-simulation of power systems.
 
 #include "SerialisationHelper.h"
 
+#include <nlohmann/json.hpp>
+#include <limits>
 #include <random>
 
 /**
- * Abstract class for drop functions. Any delay function is expected to have an apply(time_received) which returns 1 if the information is dropped, else 0
+ * Abstract class for drop functions (part of the frozen model interface, see FunctionRegistry.h).
+ * Any drop function is expected to have an apply(time_received) which returns 1 if the information is dropped, else 0.
+ *
+ * Composition rule: a message crossing a path survives if it survives every element, so the survival probability
+ * of the path is the product of the survival probabilities of its elements (for independent elements).
  */
 class DropFunction {
     public:
@@ -27,6 +33,20 @@ class DropFunction {
          */
         virtual bool makesUnavailable() = 0;
 
+        /**
+         * For drop functions with an internal availability process: simulation time of the next change of
+         * availability after 'now' (infinity if none). The owning element schedules a check at that time.
+         */
+        virtual double nextAvailabilityTransition(double now) const { (void) now; return std::numeric_limits<double>::infinity(); }
+
+        /**
+         * For drop functions with an internal availability process: availability at time t (advances the process).
+         */
+        virtual bool availableAt(double t) { (void) t; return !makesUnavailable(); }
+
+        /** Live state of the function (for the Game Master view and logs). Empty for memoryless functions. */
+        virtual nlohmann::json state() const { return nlohmann::json::object(); }
+
         template<class Archive>
         void serialize(Archive& ar) {
             ar();
@@ -34,6 +54,11 @@ class DropFunction {
 };
 SER20_REGISTER_TYPE(DropFunction);  // Necessary for polymorphic types
 CHECK_SERIALIZABLE(DropFunction);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Legacy functions of the core: {"type": "fixed", "value": true} and {"type": "random", "value": 0.01}.
+// The bundled models (Orchestrator/ifm-models) replace "random" under the same name with a superset of the syntax.
+// ---------------------------------------------------------------------------------------------------------------------
 
 class FixedDrop: public DropFunction {
     public:
@@ -90,16 +115,5 @@ class RandomDrop: public DropFunction {
 };
 SER20_REGISTER_TYPE(RandomDrop);  // Necessary for polymorphic types
 CHECK_SERIALIZABLE(RandomDrop);
-
-enum class DropFunctions {
-    FixedDrop,
-    RandomDrop
-};
-
-[[maybe_unused]] static DropFunctions stringToDropFunction(const std::string& str) {
-    if (str == "fixed") return DropFunctions::FixedDrop;
-    if (str == "random") return DropFunctions::RandomDrop;
-    throw std::invalid_argument("Unknown drop function type " + str);
-}
 
 #endif // DROP_FUNCTIONS_H
