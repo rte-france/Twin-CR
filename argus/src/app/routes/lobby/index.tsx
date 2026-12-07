@@ -30,6 +30,7 @@ import { useAppMode } from "@/hooks/useAppMode";
 import { Mode } from "@/services/app-mode";
 import { LobbyStatus } from "@/features/lobby-settings";
 import { UserBadge } from "@/features/auth";
+import { getArgusConfig } from "@/services/config";
 
 type View = "SESSIONS" | "TEMPLATES" | "MY_SESSIONS";
 
@@ -188,8 +189,7 @@ export const Lobby = () => {
             >
               Local dev session
             </button>
-            {/* Debug builds only (tauri dev) */}
-            <Show when={import.meta.env.DEV}>
+            <Show when={getArgusConfig().environment === "development"}>
               <button
                 class="px-1 py-0.5 text-xs bg-gray-500 hover:bg-gray-400 text-white"
                 title="Initialize and start a simulation of a compose stack in MODE=FILESYSTEM"

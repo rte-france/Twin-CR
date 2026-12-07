@@ -227,8 +227,7 @@ export const SignIn = () => {
                 >
                   Continue in local mode
                 </button>
-                {/* Debug builds only (tauri dev) */}
-                <Show when={import.meta.env.DEV}>
+                <Show when={argusConfig.environment === "development"}>
                   <button
                     type="button"
                     onClick={() => navigate("/local-lobby")}
