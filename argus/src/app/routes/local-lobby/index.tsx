@@ -21,6 +21,24 @@ import { addNotification } from "@/features/notifications/store";
 import { useAppMode } from "@/hooks/useAppMode";
 import { Mode } from "@/services/app-mode";
 
+const WRONG_MODE_HINT =
+  "Is the stack started with MODE=FILESYSTEM? In CLICKHOUSE mode, the backends only start listening once a " +
+  "session is launched from the lobby, and /init is refused.";
+
+/** Unreachable backend, or its 400 "only available in FILESYSTEM mode": both mean a CLICKHOUSE stack most of the time */
+const isWrongModeLikely = (error: GmError): boolean => {
+  if (!("_tag" in error)) return false;
+  switch (error._tag) {
+    case "NetworkFail":
+    case "NotConnected":
+      return true;
+    case "HttpError":
+      return error.status === 400;
+    default:
+      return false;
+  }
+};
+
 /**
  * Dev-only lobby for a compose stack in MODE=FILESYSTEM, where there is no configurator nor session-manager:
  * the GameMaster backend asks the orchestrator to load its own CONFIG_PATH (POST /init, the "Init orchestrator"
@@ -64,10 +82,15 @@ export const LocalLobby = () => {
           openWorkspace();
           return;
         }
+        if (exit.cause._tag !== "Fail") {
+          setError(`Initialization did not complete (${exit.cause._tag})`);
+          return;
+        }
+        const failure = exit.cause.error as GmError;
         setError(
-          exit.cause._tag === "Fail"
-            ? describeGmError(exit.cause.error as GmError)
-            : `Initialization did not complete (${exit.cause._tag})`,
+          isWrongModeLikely(failure)
+            ? `${describeGmError(failure)}\n\n${WRONG_MODE_HINT}`
+            : describeGmError(failure),
         );
       },
     });
@@ -124,7 +147,7 @@ export const LocalLobby = () => {
             {(message) => (
               <div class="flex items-start gap-2 p-3 text-xs rounded-lg border border-[var(--toast-border-error)] bg-[var(--toast-bg)] text-[var(--toast-border-error)]">
                 <FiAlertCircle class="w-4 h-4 shrink-0 mt-0.5" />
-                <span class="break-words select-text">{message()}</span>
+                <span class="break-words whitespace-pre-line select-text">{message()}</span>
               </div>
             )}
           </Show>
