@@ -43,7 +43,7 @@ Steps (in order): $ALL_STEPS
   private       (--rte) check the private argus-backends files
   build         docker compose --profile hmi build (+ --profile argus with --argus)
   argus         Linux + --argus: build the Argus AppImage, otherwise install the native (pnpm) dependencies
-  devenvs       uv sync the configurator_client (used to upload contexts)
+  devenvs       uv sync the configurator_client and session-manager (used to upload contexts)
   examples      generate the example mappings (cfg.sh)
   upload        (--upload) upload the examples to Garage (uv run upload_context), only needed without the lobby
 
@@ -555,8 +555,9 @@ step_argus() {
 
 # ---------------------------------------------------------------- devenvs
 step_devenvs() {
-    step "Syncing configurator_client environment"
+    step "Syncing configurator_client and session-manager environment"
     run "uv sync (configurator_client)" bash -c "cd configurator_client && uv sync"
+    run "uv sync (session-manager)" bash -c "cd session-manager && uv sync"
 }
 
 # ---------------------------------------------------------------- examples
