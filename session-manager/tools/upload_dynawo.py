@@ -7,6 +7,9 @@ co-simulation of power systems.
 """
 from __future__ import annotations
 
+from backend.db.s3_models import DynawoMetadata
+from backend.services.storage_service import StorageService
+
 #!/usr/bin/env python3
 """
 publish_dynawo.py
@@ -120,6 +123,10 @@ def upload(s3, file: Path, bucket: str, key: str) -> None:
     s3.upload_file(str(file), bucket, key,
                    ExtraArgs={"ContentType": "application/zip"})
 
+def get_dynawo_versions() -> list[DynawoMetadata]:
+    storage_service = StorageService()
+    versions = storage_service.list_dynawo_version()
+    return versions
 
 # --------------------------------------------------------------------------
 # Main

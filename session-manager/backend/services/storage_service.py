@@ -8,7 +8,7 @@ co-simulation of power systems.
 
 import json
 from pathlib import Path
-from typing import Optional, List
+from typing import Optional
 
 from botocore.exceptions import ClientError, BotoCoreError
 from fastapi import HTTPException
@@ -150,13 +150,13 @@ class StorageService:
                             scope: Optional[Scope] = None,
                             version: Optional[str] = None,
                             tag: Optional[str] = None
-                            ):
+                            ) -> list[DynawoMetadata]:
         if version and not version.startswith("v"):
             version = f"v{version}"
 
         prefix = f"{SIMULATOR_KEY_PREFIX}/{scope.value}/" if scope else f"{SIMULATOR_KEY_PREFIX}/"
 
-        items: List[DynawoMetadata] = []
+        items: list[DynawoMetadata] = []
         try:
             paginator = self.s3.get_paginator("list_objects_v2")
             for page in paginator.paginate(Bucket=ARCHIVE_BUCKET, Prefix=prefix):
