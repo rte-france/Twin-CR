@@ -47,18 +47,6 @@ from backend.simulator.simulator_cache_handler import get_or_retrieve
 
 TEMPLATE_NAME_RE = re.compile(r"[A-Za-z0-9 ._-]{1,100}")
 
-# Paths inside the orchestrator container, as in the example config.toml files.
-# RTE's build carries models the public one does not, so a context is tied to one.
-DYNAWO_SCRIPT_PATHS = {
-    "public": "/home/orchestrator/simulators/dynawo/dynawo.sh",
-    "rte": "/home/orchestrator/simulators/dynawo-rte/dynawo.sh",
-}
-
-DYNAWO_DDB_PATHS = {
-    "public": Path(SIMULATORS_PATH) / "dynawo/ddb",
-    "rte": Path(SIMULATORS_PATH) / "dynawo-rte/ddb",
-}
-
 # Configurator rules of the models only in RTE's build, merged over the default ones (mounted by the Twin-CR compose override)
 DYNAWO_EXTRA_RULES_DIRS = {
     "public": None,
