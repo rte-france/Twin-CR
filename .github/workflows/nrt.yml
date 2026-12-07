@@ -84,13 +84,13 @@ jobs:
           docker compose --env-file .env-tests -f docker-compose.yaml -f docker-compose-tests.overrides.yaml -f /tmp/docker-compose-ci-cache.yaml \
             build --progress=plain
 
-      - name: Download and extract simulators
+      - name: Init garage credentials
+        run: ./setup.sh --only garage --garage-env .env --garage-env .env-tests
+
+      - name: Download and extract simulators, then upload Dynawo to Garage if newer
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./setup.sh --only dynawo
-
-      - name: Init garage credentials
-        run: ./setup.sh --only garage --garage-env .env-tests
+        run: ./setup.sh --only dynawo_fs,dynawo_s3
 
       # Install python dependencies
       - name: Set up Python

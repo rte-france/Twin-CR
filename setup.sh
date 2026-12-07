@@ -39,7 +39,7 @@ Steps (in order): $ALL_STEPS
   garage        generate the Garage S3 credentials (configurator_server/init_garage.sh) if needed
   env           create/update .env from .env-example (and the service .env files, if they exist)
   dynawo        check simulators.zip (download the public one if missing) and the Dynawo version of its
-                extraction in simulators/
+                extraction in simulators/, then upload it to Garage if that release is missing
   private       (--rte) check the private argus-backends files
   build         docker compose --profile hmi build (+ --profile argus with --argus)
   argus         Linux + --argus: build the Argus AppImage, otherwise install the native (pnpm) dependencies
@@ -467,7 +467,7 @@ check_build() {
     fi
 }
 
-step_dynawo() {
+step_dynawo_fs() {
     # --rte: both builds come from the dynawo-rte archive, which bundles its public dynawo (same revision)
     local required source build build_rte=""
     if $RTE; then
@@ -507,6 +507,111 @@ step_dynawo() {
     check_archive
     check_build simulators/dynawo "$build"
     if $RTE; then check_build simulators/dynawo-rte "$build_rte"; fi
+}
+
+# Upload dynawo from github in s3
+step_dynawo_s3() {
+    local release simulator_dir versions_file release_exists status
+    local key_id secret
+
+    if $RTE; then
+        release="dynawoRTEv$DYNAWO_VERSION"
+        simulator_dir=simulators/dynawo-rte
+    else
+        release="dynawov$DYNAWO_VERSION"
+        simulator_dir=simulators/dynawo
+    fi
+
+    step "Checking Dynawo release $release in Garage"
+    key_id=$(env_get .env AWS_ACCESS_KEY_ID)
+    secret=$(env_get .env AWS_SECRET_ACCESS_KEY)
+    if [ -z "$key_id" ] || [ -z "$secret" ]; then
+        err "Dynawo upload needs AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY in .env"
+        return 1
+    fi
+    if ! docker_running; then
+        err "Dynawo upload needs Docker running to access Garage"
+        return 1
+    fi
+
+    garage_start || return 1
+    versions_file=$(mktemp) || {
+        err "Could not create a temporary file for the Garage Dynawo versions"
+        garage_restore
+        return 1
+    }
+
+    local AWS_ACCESS_KEY_ID=$key_id AWS_SECRET_ACCESS_KEY=$secret
+    local GARAGE_HOST=localhost GARAGE_PORT=3900 ARCHIVE_BUCKET=archive S3_BUCKET=archive
+    export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY GARAGE_HOST GARAGE_PORT ARCHIVE_BUCKET S3_BUCKET
+
+    if ! run "list Dynawo versions in Garage" \
+        bash -c 'cd "$1" && uv run tools/list_dynawo_versions.py > "$2"' _ "$CORE_DIR/session-manager" "$versions_file"; then
+        rm -f "$versions_file"
+        garage_restore
+        return 1
+    fi
+
+    if ! release_exists=$("$PYTHON" -c '
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as versions_file:
+    versions = json.load(versions_file)
+if not isinstance(versions, list):
+    raise ValueError("Expected a JSON list of Dynawo versions")
+print(any(isinstance(item, dict) and item.get("release") == sys.argv[2] for item in versions))
+' "$versions_file" "$release" 2>> "$LOG_FILE"); then
+        err "Could not parse Dynawo versions returned by Garage; see $LOG_FILE"
+        rm -f "$versions_file"
+        garage_restore
+        return 1
+    fi
+    rm -f "$versions_file"
+
+    if [ "$release_exists" = True ]; then
+        info "Dynawo release $release already exists in Garage; upload skipped"
+        garage_restore
+        return 0
+    fi
+
+    local archive_dir archive_path
+    archive_dir=$(mktemp -d) || {
+        err "Could not create a temporary directory for the Dynawo upload"
+        garage_restore
+        return 1
+    }
+    archive_path="$archive_dir/$release.zip"
+    if ! run "create $release.zip from $simulator_dir" "$PYTHON" -c '
+import sys, zipfile
+from pathlib import Path
+source, archive = map(Path, sys.argv[1:])
+with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as output:
+    for path in sorted(source.rglob("*")):
+        if path.is_file():
+            output.write(path, path.relative_to(source))
+' "$simulator_dir" "$archive_path"; then
+        rm -rf "$archive_dir"
+        garage_restore
+        return 1
+    fi
+
+    if run "upload Dynawo release $release to Garage" \
+        bash -c 'cd "$1" && uv run tools/upload_dynawo.py "$2"' _ "$CORE_DIR/session-manager" "$archive_path"; then
+        info "Uploaded Dynawo release $release to Garage"
+        status=0
+    else
+        status=1
+    fi
+    rm -rf "$archive_dir"
+    garage_restore || status=1
+    return "$status"
+
+}
+
+step_dynawo() {
+    local errors_before=$N_ERR
+    step_dynawo_fs
+    [ "$N_ERR" -eq "$errors_before" ] || return 1
+    step_dynawo_s3
 }
 
 # ---------------------------------------------------------------- private
