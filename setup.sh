@@ -15,7 +15,7 @@ set -o pipefail
 CORE_DIR=$(cd "$(dirname "$0")" && pwd)
 cd "$CORE_DIR" || exit 1
 
-ALL_STEPS="proxy prerequisites precommit secrets garage env dynawo private build argus devenvs examples upload"
+ALL_STEPS="proxy prerequisites precommit secrets garage env dynawo_fs private build argus devenvs examples upload dynawo_s3"
 STEPS=${ALL_STEPS% upload}  # upload only with --upload
 RTE=false
 ARGUS=false
@@ -546,7 +546,7 @@ step_dynawo_s3() {
     export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY GARAGE_HOST GARAGE_PORT ARCHIVE_BUCKET S3_BUCKET
 
     if ! run "list Dynawo versions in Garage" \
-        bash -c 'cd "$1" && uv run tools/list_dynawo_versions.py > "$2"' _ "$CORE_DIR/session-manager" "$versions_file"; then
+        bash -c 'cd "$1" && uv run python -m tools.list_dynawo_versions > "$2"' _ "$CORE_DIR/session-manager" "$versions_file"; then
         rm -f "$versions_file"
         garage_restore
         return 1
@@ -605,13 +605,6 @@ with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as output:
     garage_restore || status=1
     return "$status"
 
-}
-
-step_dynawo() {
-    local errors_before=$N_ERR
-    step_dynawo_fs
-    [ "$N_ERR" -eq "$errors_before" ] || return 1
-    step_dynawo_s3
 }
 
 # ---------------------------------------------------------------- private

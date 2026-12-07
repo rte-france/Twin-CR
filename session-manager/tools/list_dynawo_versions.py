@@ -16,17 +16,18 @@ from botocore.exceptions import BotoCoreError, ClientError
 from dotenv import load_dotenv
 from fastapi import HTTPException
 
+from backend.services.storage_service import StorageService
+
 load_dotenv()
 
 log = logging.getLogger("list_dynawo_versions")
 
 
 def get_dynawo_versions() -> list[dict[str, object]]:
-    from backend.services.storage_service import StorageService
-
+    storage_service = StorageService()
     return [
         item.model_dump(mode="json")
-        for item in StorageService().list_dynawo_version()
+        for item in storage_service.list_dynawo_version()
     ]
 
 
