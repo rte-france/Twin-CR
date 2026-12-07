@@ -44,6 +44,7 @@ MAX_ELECTRICAL_DISTANCE = 0.05
 MIN_LOADS_NEAR_BRANCH = 5
 
 BRANCH_KIND = "branch"
+NEARBY_LOADS_KIND = "nearby_loads"  # the loads close to a branch, branch left in service: isolates the effect of the loads
 LOAD_GROUP_KIND = "load_group"
 GENERATOR_GROUP_KIND = "generator_group"
 
@@ -284,7 +285,7 @@ class CpfRunner:
             # The CPF itself increases only the loads concerned: those of the group, or those close to the branch
             if kind == LOAD_GROUP_KIND:
                 increased_load_ids = element_ids
-            elif kind == BRANCH_KIND:
+            elif kind in (BRANCH_KIND, NEARBY_LOADS_KIND):
                 increased_load_ids = self._loads_near_branches(element_ids)
             else:
                 increased_load_ids = None
@@ -344,16 +345,22 @@ class CpfContingencyFinder:
         # return [".ALGR 7 .LIXH 1", ".ALGR 7 .OBER 1", ".ANDU 7 Z.AND 1", ".AVELL72AVELI"]
         return list(lines.index) + list(transformers.index)
 
-    def _cases(self, voltage_thresh):
-        cases = [(BRANCH_KIND, branch_id, [branch_id]) for branch_id in self._branch_ids(voltage_thresh)]#[:100]
+    def _cases(self, voltage_thresh, without_outage):
+        branch_ids = self._branch_ids(voltage_thresh)[:100]
+        cases = [(BRANCH_KIND, branch_id, [branch_id]) for branch_id in branch_ids]#[:100]
+        if without_outage:
+            cases += [(NEARBY_LOADS_KIND, NEARBY_LOADS_KIND + branch_id, [branch_id]) for branch_id in branch_ids]
         cases += [(LOAD_GROUP_KIND, "load" + group, load_ids) for group, load_ids in self.load_groups.items()]
         cases += [(GENERATOR_GROUP_KIND, "gen" + group, generator_ids)
                   for group, generator_ids in self.generator_groups.items()]
         return cases
 
-    def find_contingency(self, voltage_thresh=0):
-        """DataFrame indexed by case id (branch id, "load<group>" or "gen<group>"), sorted by ascending max_lambda."""
-        cases = self._cases(voltage_thresh)
+    def find_contingency(self, voltage_thresh=0, without_outage=False):
+        """DataFrame indexed by case id (branch id, "load<group>" or "gen<group>"), sorted by ascending max_lambda.
+
+        ``without_outage``: also run each branch's nearby loads with the branch in service, reported in the column
+        ``max_lambda_without_outage`` of the branch: the difference with ``max_lambda`` is the effect of the outage."""
+        cases = self._cases(voltage_thresh, without_outage)
         print("Starting continuation power flow analysis of", len(cases), "cases")
 
         if self.n_jobs > 1:
@@ -377,6 +384,6 @@ if __name__ == "__main__":
     load_dotenv()
     net = ps.network.load("temp copy.xiidm")
     finder = CpfContingencyFinder(net, n_jobs=10)#os.cpu_count())
-    cpf_contingencies = finder.find_contingency(voltage_thresh=300)
+    cpf_contingencies = finder.find_contingency(voltage_thresh=300, without_outage=True)
     cpf_contingencies.to_csv("cpf_contingencies.csv")
     print(cpf_contingencies.head(20))
