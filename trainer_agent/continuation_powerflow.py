@@ -22,7 +22,8 @@ from pypowsybl_to_andes import pypowsybl_to_andes
 MAX_CPF_STEPS = 3000
 
 
-def dispatch_targets(system, generators, load_ids, load_increase_fraction):
+def dispatch_targets(system, generators, load_ids, load_increase_fraction, increased_load_ids=None,
+                     increased_generator_ids=None):
     """
     Loading targets of the CPF (arguments ``p0_target``, ``q0_target`` and ``pg_target`` of ``CPF.run``): lambda = 1 is
     an increase of ``load_increase_fraction`` of the loads (P and Q), the generation following it as defined in
@@ -33,11 +34,20 @@ def dispatch_targets(system, generators, load_ids, load_increase_fraction):
     and the losses.
 
     ``generators``: pypowsybl generators table from ``read_generators``.
+    ``increased_load_ids``: the loads that increase (default: all the ``load_ids``). The others keep their power; the
+    generation follows the increase of these loads alone.
+    ``increased_generator_ids``: if given, no load increases: these (wind / solar) generators increase by
+    ``load_increase_fraction`` (capped at max_p) and the controllable generators decrease to compensate.
     """
     mva = system.config.mva
     pq_names = np.asarray(system.PQ.name.v)
     is_load = np.isin(pq_names, list(load_ids)) & (np.asarray(system.PQ.ue.v) > 0)
     total_load_mw = system.PQ.p0.v[is_load].sum() * mva
+    if increased_load_ids is not None:
+        is_load = is_load & np.isin(pq_names, list(increased_load_ids))
+    if increased_generator_ids is not None:
+        is_load = np.zeros_like(is_load)
+    increased_load_mw = system.PQ.p0.v[is_load].sum() * mva
 
     p0_target = system.PQ.p0.v.copy()
     q0_target = system.PQ.q0.v.copy()
@@ -51,8 +61,18 @@ def dispatch_targets(system, generators, load_ids, load_increase_fraction):
         current_generators.loc[names[known], "target_p"] = active_power_pu[known] * mva
         current_generators.loc[names[known], "connected"] = np.asarray(model.ue.v)[known] > 0
 
+    group_change_mw = pd.Series(0.0, index=current_generators.index)
+    if increased_generator_ids is not None:
+        group_ids = [generator_id for generator_id in increased_generator_ids if generator_id in current_generators.index]
+        group = current_generators.loc[group_ids]
+        group = group[group["connected"]]
+        increased_p_mw = np.minimum(group["target_p"] * (1 + load_increase_fraction), group["max_p"])
+        group_change_mw[group.index] = increased_p_mw - group["target_p"]
+        increased_load_mw = -group_change_mw.sum() / load_increase_fraction  # generation up is load down
+
     change_mw, unallocated_mw = distribute_load_increase(
-        current_generators, load_increase_fraction * total_load_mw, total_load_mw)
+        current_generators, load_increase_fraction * increased_load_mw, total_load_mw)
+    change_mw = change_mw + group_change_mw
     if unallocated_mw > 1.0:  # MW, above rounding errors
         print(f"Generators cannot cover {unallocated_mw:.0f} MW of the load increase: the slack takes it")
 
@@ -61,10 +81,13 @@ def dispatch_targets(system, generators, load_ids, load_increase_fraction):
     return p0_target, q0_target, system.PV.p.v + pv_change_pu
 
 
-def run_dispatch_cpf(system, generators, load_ids, load_increase_fraction=MAX_LOAD_INCREASE_FRACTION):
+def run_dispatch_cpf(system, generators, load_ids, load_increase_fraction=MAX_LOAD_INCREASE_FRACTION,
+                     increased_load_ids=None, increased_generator_ids=None):
     """CPF of ``system`` (power flow already solved) towards a load increase of ``load_increase_fraction`` followed by
-    the generation (see ``dispatch_targets``): ``max_lam * load_increase_fraction`` is the largest load increase."""
-    p0_target, q0_target, pg_target = dispatch_targets(system, generators, load_ids, load_increase_fraction)
+    the generation (see ``dispatch_targets``): ``max_lam * load_increase_fraction`` is the largest load increase (of the
+    ``increased_load_ids`` only, when given)."""
+    p0_target, q0_target, pg_target = dispatch_targets(
+        system, generators, load_ids, load_increase_fraction, increased_load_ids, increased_generator_ids)
     system.CPF.config.max_steps = MAX_CPF_STEPS
     
     converged = system.CPF.run(p0_target=p0_target, q0_target=q0_target, pg_target=pg_target)

@@ -8,8 +8,9 @@ co-simulation of power systems.
 Continuation power flow (ANDES) on every N-1 branch contingency and on the load / generator group increases.
 For each case the maximum loading factor ``max_lambda`` is returned (lambda = 1 means a load increase of
 ``MAX_LOAD_INCREASE_FRACTION``, followed by the generation as in generation_dispatch.py): the smaller it is, the closer the case is to voltage collapse.
-The group cases follow the same rule before the CPF: the generation compensates the group's load (or wind / solar)
-change in proportion to its headroom, instead of leaving it to the slack.
+The CPF only increases the loads concerned by the case: those of a load group, the wind / solar generators of a
+generator group (the controllable generators compensate in proportion to their headroom, instead of the slack), and for
+a branch contingency the loads electrically close to the branch.
 
 The pypowsybl network is converted to ANDES once per worker. A contingency is applied by opening the branch in ANDES
 (and the shunts that the conversion created for it), a group increase by changing the setpoints of its elements; the
@@ -22,6 +23,7 @@ import os
 import andes
 import numpy as np
 import scipy.sparse as sparse
+import scipy.sparse.linalg as sparse_linalg
 from scipy.sparse.csgraph import connected_components
 import pandas as pd
 import pypowsybl as ps
@@ -34,7 +36,11 @@ from fast_cpf import install_fast_cpf
 from generation_dispatch import MAX_LOAD_INCREASE_FRACTION, distribute_load_increase, read_generators
 from pypowsybl_to_andes import pypowsybl_to_andes
 
-INCREASE_LOAD_PERCENT = 30
+# Electrical distance between buses: -ln(attenuation), the attenuation being the ratio of the voltage change at a bus to the
+# one at the bus where a current is injected (Zbus column, slack buses grounded). A branch contingency increases the loads
+# within MAX_ELECTRICAL_DISTANCE of its ends (attenuation >= exp(-distance)), and at least MIN_LOADS_NEAR_BRANCH loads.
+MAX_ELECTRICAL_DISTANCE = 0.05
+MIN_LOADS_NEAR_BRANCH = 5
 
 BRANCH_KIND = "branch"
 LOAD_GROUP_KIND = "load_group"
@@ -79,15 +85,73 @@ class CpfRunner:
 
         self.generators = read_generators(network)
         self.load_ids = list(network.get_loads().index)
-        generators = self.generators
-        self.generator_target_p_mw = generators["target_p"]
-        self.generator_max_p_mw = generators["max_p"]
 
         self.shunt_names = np.asarray(self.system.Shunt.name.v)
         self.isolation_pin_by_bus_idx = {
             bus_idx: pin_position for pin_position, bus_idx in enumerate(self.system.Slack.bus.v)
             if str(self.system.Slack.name.v[pin_position]).startswith("pin@")}
+        self._build_electrical_distance_solver()
         self._base_state = self._snapshot_state()
+
+    def _build_electrical_distance_solver(self):
+        """Factorize the admittance matrix of the base case with the slack buses grounded, to get a Zbus column per
+        solve (``_electrical_distance_from_buses``)."""
+        system = self.system
+        bus_idx_values = list(system.Bus.idx.v)
+        self.position_of_bus_idx = {bus_idx: position for position, bus_idx in enumerate(bus_idx_values)}
+        bus_count = len(bus_idx_values)
+        admittance = system.build_ybus()
+        ybus = sparse.coo_matrix((np.array(admittance.V).ravel(),
+                                  (np.array(admittance.I).ravel(), np.array(admittance.J).ravel())),
+                                 shape=(bus_count, bus_count)).tocsc()
+        slack_positions = {self.position_of_bus_idx[bus_idx] for bus_idx in system.Slack.bus.v
+                           if bus_idx not in self.isolation_pin_by_bus_idx}
+        self.free_position_of_bus = np.full(bus_count, -1)
+        free_buses = np.array([position for position in range(bus_count) if position not in slack_positions])
+        self.free_position_of_bus[free_buses] = np.arange(free_buses.size)
+        self.free_bus_count = free_buses.size
+        self.ybus_solver = sparse_linalg.splu(ybus[free_buses][:, free_buses].tocsc())
+
+    def _electrical_distance_from_buses(self, source_bus_positions):
+        """Electrical distance of every bus to the closest of the source buses (infinite for the slack buses, which
+        are grounded, and for sources that are slack buses)."""
+        distance = np.full(len(self.position_of_bus_idx), np.inf)
+        for source_position in source_bus_positions:
+            free_source = self.free_position_of_bus[source_position]
+            if free_source < 0:
+                continue
+            injection = np.zeros(self.free_bus_count, dtype=complex)
+            injection[free_source] = 1.0
+            voltage_change = np.abs(self.ybus_solver.solve(injection))
+            attenuation = voltage_change / voltage_change[free_source]
+            source_distance = np.full(distance.size, np.inf)
+            free_mask = self.free_position_of_bus >= 0
+            source_distance[free_mask] = -np.log(np.clip(attenuation[self.free_position_of_bus[free_mask]], 1e-12, 1.0))
+            distance = np.minimum(distance, source_distance)
+        return distance
+
+    def _loads_near_branches(self, branch_ids):
+        """Loads still in service close to the ends of the branches (electrical distance), None if the branches have no
+        usable end (all loads then increase)."""
+        system = self.system
+        is_branch = np.isin(np.asarray(system.Line.name.v), list(branch_ids))
+        end_positions = [self.position_of_bus_idx[bus_idx]
+                         for bus_idx in np.concatenate([np.asarray(system.Line.bus1.v)[is_branch],
+                                                        np.asarray(system.Line.bus2.v)[is_branch]])]
+        bus_distance = self._electrical_distance_from_buses(end_positions)
+
+        is_candidate = (np.isin(np.asarray(system.PQ.name.v), self.load_ids) & (np.asarray(system.PQ.ue.v) > 0)
+                        & (system.PQ.p0.v > 0))
+        candidate_positions = np.flatnonzero(is_candidate)
+        load_distance = bus_distance[[self.position_of_bus_idx[bus_idx]
+                                      for bus_idx in np.asarray(system.PQ.bus.v)[candidate_positions]]]
+        if not np.isfinite(load_distance).any():
+            return None
+        closest_first = np.argsort(load_distance)
+        selected_count = max(int((load_distance <= MAX_ELECTRICAL_DISTANCE).sum()), MIN_LOADS_NEAR_BRANCH)
+        selected = closest_first[:selected_count]
+        selected = selected[np.isfinite(load_distance[selected])]
+        return list(np.asarray(system.PQ.name.v)[candidate_positions[selected]])
 
     def _switchable_models(self):
         system = self.system
@@ -201,39 +265,11 @@ class CpfRunner:
         system.PV.p.v[:] += change_pu_of_pv
         system.PQ.p0.v[:] -= change_mw.reindex(load_names).fillna(0.0).to_numpy() / base_mva  # negative load
 
-    def _increase_loads(self, load_ids, increase_fraction):
-        """Increase the loads of the group, the generation following as in the CPF."""
-        load_in_group = np.isin(self.system.PQ.name.v, load_ids)
-        added_load_mw = self.system.PQ.p0.v[load_in_group].sum() * increase_fraction * self.system.config.mva
-        self.system.PQ.p0.v[load_in_group] *= 1 + increase_fraction
-        self.system.PQ.q0.v[load_in_group] *= 1 + increase_fraction
-        self._compensate_with_generation(added_load_mw)
-
-    def _increase_generators(self, generator_ids, increase_fraction):
-        """Increase wind / solar generators (capped at max_p); the controllable generators decrease in proportion to
-        their headroom to compensate. Voltage regulating generators are PV in ANDES, the others PQ (negative load)."""
-        base_mva = self.system.config.mva
-        added_generation_mw = 0.0
-        for generator_id in generator_ids:
-            increased_p_mw = min(self.generator_target_p_mw[generator_id] * (1 + increase_fraction),
-                                 self.generator_max_p_mw[generator_id])
-            added_generation_mw += increased_p_mw - self.generator_target_p_mw[generator_id]
-            increased_p_pu = increased_p_mw / base_mva
-            self.system.PV.p0.v[np.asarray(self.system.PV.name.v) == generator_id] = increased_p_pu
-            self.system.PV.p.v[np.asarray(self.system.PV.name.v) == generator_id] = increased_p_pu
-            self.system.PQ.p0.v[np.asarray(self.system.PQ.name.v) == generator_id] = -increased_p_pu
-        self._compensate_with_generation(-added_generation_mw)  # more generation is less load to supply
-
     def _apply(self, kind, element_ids):
-        increase_fraction = INCREASE_LOAD_PERCENT / 100.
         if kind == BRANCH_KIND:
             for branch_id in element_ids:
                 self._open_branch(branch_id)
             self._disconnect_islanded_buses()
-        elif kind == LOAD_GROUP_KIND:
-            self._increase_loads(element_ids, increase_fraction)
-        else:
-            self._increase_generators(element_ids, increase_fraction)
 
     def run_case(self, kind, case_name, element_ids):
         """Apply the case, run the power flow then the CPF, restore the base case. A case whose power flow or CPF does
@@ -242,7 +278,17 @@ class CpfRunner:
             self._apply(kind, element_ids)
             self._discard_cached_factorizations()  # switching devices changes the Jacobian's sparsity pattern
             pf_converged = bool(self.system.PFlow.run()) 
-            cpf_converged, weak_bus = run_dispatch_cpf(self.system, self.generators, self.load_ids, MAX_LOAD_INCREASE_FRACTION)
+            # The CPF itself increases only the loads concerned: those of the group, or those close to the branch
+            if kind == LOAD_GROUP_KIND:
+                increased_load_ids = element_ids
+            elif kind == BRANCH_KIND:
+                increased_load_ids = self._loads_near_branches(element_ids)
+            else:
+                increased_load_ids = None
+            increased_generator_ids = element_ids if kind == GENERATOR_GROUP_KIND else None
+            cpf_converged, weak_bus = run_dispatch_cpf(self.system, self.generators, self.load_ids,
+                                                       MAX_LOAD_INCREASE_FRACTION, increased_load_ids,
+                                                       increased_generator_ids)
             cpf_converged = bool(cpf_converged)
             converged = pf_converged and cpf_converged
             max_lambda = float(self.system.CPF.max_lam) if converged else 0.0
