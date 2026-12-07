@@ -23,8 +23,7 @@ import os
 import andes
 import numpy as np
 import scipy.sparse as sparse
-import scipy.sparse.linalg as sparse_linalg
-from scipy.sparse.csgraph import connected_components
+from scipy.sparse.csgraph import connected_components, dijkstra
 import pandas as pd
 import pypowsybl as ps
 
@@ -37,10 +36,10 @@ from fast_cpf import install_fast_cpf
 from generation_dispatch import MAX_LOAD_INCREASE_FRACTION, distribute_load_increase, read_generators
 from pypowsybl_to_andes import pypowsybl_to_andes
 
-# Electrical distance between buses: -ln(attenuation), the attenuation being the ratio of the voltage change at a bus to the
-# one at the bus where a current is injected (Zbus column, slack buses grounded). A branch contingency increases the loads
-# within MAX_ELECTRICAL_DISTANCE of its ends (attenuation >= exp(-distance)), and at least MIN_LOADS_NEAR_BRANCH loads.
-MAX_ELECTRICAL_DISTANCE = 0.05
+# Electrical distance between buses: shortest path over the branches weighted by their series impedance |r + jx| (pu on the
+# system base), symmetric and independent of the slack. A branch contingency increases the loads within
+# MAX_ELECTRICAL_DISTANCE of its ends, and at least MIN_LOADS_NEAR_BRANCH loads.
+MAX_ELECTRICAL_DISTANCE = 0.2
 MIN_LOADS_NEAR_BRANCH = 5
 
 BRANCH_KIND = "branch"
@@ -93,49 +92,30 @@ class CpfRunner:
         self.isolation_pin_by_bus_idx = {
             bus_idx: pin_position for pin_position, bus_idx in enumerate(self.system.Slack.bus.v)
             if str(self.system.Slack.name.v[pin_position]).startswith("pin@")}
-        self._build_electrical_distance_solver()
+        self._build_impedance_graph()
         self._base_state = self._snapshot_state()
 
-    def _build_electrical_distance_solver(self):
-        """Factorize the admittance matrix of the base case with the slack buses grounded, to get a Zbus column per
-        solve (``_electrical_distance_from_buses``)."""
+    def _build_impedance_graph(self):
+        """Graph of the base case whose edges are the branches, weighted by their series impedance magnitude (pu): the
+        shortest path between two buses is their electrical distance."""
         system = self.system
-        bus_idx_values = list(system.Bus.idx.v)
-        self.position_of_bus_idx = {bus_idx: position for position, bus_idx in enumerate(bus_idx_values)}
-        bus_count = len(bus_idx_values)
-        admittance = system.build_ybus()
-        ybus = sparse.coo_matrix((np.array(admittance.V).ravel(),
-                                  (np.array(admittance.I).ravel(), np.array(admittance.J).ravel())),
-                                 shape=(bus_count, bus_count)).tocsc()
-        slack_positions = {self.position_of_bus_idx[bus_idx] for bus_idx in system.Slack.bus.v
-                           if bus_idx not in self.isolation_pin_by_bus_idx}
-        self.free_position_of_bus = np.full(bus_count, -1)
-        free_buses = np.array([position for position in range(bus_count) if position not in slack_positions])
-        self.free_position_of_bus[free_buses] = np.arange(free_buses.size)
-        self.free_bus_count = free_buses.size
-        self.ybus_solver = sparse_linalg.splu(ybus[free_buses][:, free_buses].tocsc())
+        self.position_of_bus_idx = {bus_idx: position for position, bus_idx in enumerate(system.Bus.idx.v)}
+        bus_count = len(self.position_of_bus_idx)
+        ends = [np.array([self.position_of_bus_idx[bus_idx] for bus_idx in np.asarray(bus_idx_values)])
+                for bus_idx_values in (system.Line.bus1.v, system.Line.bus2.v)]
+        series_impedance = np.maximum(np.abs(np.asarray(system.Line.r.v) + 1j * np.asarray(system.Line.x.v)), 1e-6)
+        in_service = np.asarray(system.Line.u.v, dtype=bool)
+        self.impedance_graph = sparse.coo_matrix(
+            (series_impedance[in_service], (ends[0][in_service], ends[1][in_service])),
+            shape=(bus_count, bus_count)).tocsr()
 
     def _electrical_distance_from_buses(self, source_bus_positions):
-        """Electrical distance of every bus to the closest of the source buses (infinite for the slack buses, which
-        are grounded, and for sources that are slack buses)."""
-        distance = np.full(len(self.position_of_bus_idx), np.inf)
-        for source_position in source_bus_positions:
-            free_source = self.free_position_of_bus[source_position]
-            if free_source < 0:
-                continue
-            injection = np.zeros(self.free_bus_count, dtype=complex)
-            injection[free_source] = 1.0
-            voltage_change = np.abs(self.ybus_solver.solve(injection))
-            attenuation = voltage_change / voltage_change[free_source]
-            source_distance = np.full(distance.size, np.inf)
-            free_mask = self.free_position_of_bus >= 0
-            source_distance[free_mask] = -np.log(np.clip(attenuation[self.free_position_of_bus[free_mask]], 1e-12, 1.0))
-            distance = np.minimum(distance, source_distance)
-        return distance
+        """Electrical distance (pu of series impedance) of every bus to the closest of the source buses."""
+        return dijkstra(self.impedance_graph, directed=False, indices=list(source_bus_positions)).min(axis=0)
 
     def _loads_near_branches(self, branch_ids):
         """Loads still in service close to the ends of the branches (electrical distance), None if the branches have no
-        usable end (all loads then increase)."""
+        usable end or no load in service (the case is then flagged, not run)."""
         system = self.system
         is_branch = np.isin(np.asarray(system.Line.name.v), list(branch_ids))
         end_positions = [self.position_of_bus_idx[bus_idx]
@@ -276,18 +256,24 @@ class CpfRunner:
 
     def run_case(self, kind, case_name, element_ids):
         """Apply the case, run the power flow then the CPF, restore the base case. A case whose power flow or CPF does
-        not converge (including an islanded network) gets ``max_lambda = 0``."""
-        pf_converged, indices = False, dict(NOT_COMPUTED)
+        not converge (including an islanded network) gets ``max_lambda = 0``. A branch case with no load close to the
+        branch is not run: it is flagged ``no_nearby_load`` and gets ``max_lambda = NaN`` (not to be mistaken for a collapse,
+        nor replaced by an increase of all the loads)."""
+        pf_converged, indices, no_nearby_load = False, dict(NOT_COMPUTED), False
         try:
             self._apply(kind, element_ids)
+            if kind in (BRANCH_KIND, NEARBY_LOADS_KIND):
+                increased_load_ids = self._loads_near_branches(element_ids)
+                if increased_load_ids is None:
+                    no_nearby_load = True
+                    return {"id": case_name, "kind": kind, "max_lambda": np.nan, "weak bus": None, "converged": False,
+                            "pf_converged": False, "no_nearby_load": True, **indices}
             self._discard_cached_factorizations()  # switching devices changes the Jacobian's sparsity pattern
             pf_converged = bool(self.system.PFlow.run())
             # The CPF itself increases only the loads concerned: those of the group, or those close to the branch
             if kind == LOAD_GROUP_KIND:
                 increased_load_ids = element_ids
-            elif kind in (BRANCH_KIND, NEARBY_LOADS_KIND):
-                increased_load_ids = self._loads_near_branches(element_ids)
-            else:
+            elif kind not in (BRANCH_KIND, NEARBY_LOADS_KIND):
                 increased_load_ids = None
             increased_generator_ids = element_ids if kind == GENERATOR_GROUP_KIND else None
             targets = dispatch_targets(self.system, self.generators, self.load_ids, MAX_LOAD_INCREASE_FRACTION,
@@ -306,7 +292,7 @@ class CpfRunner:
         finally:
             self._restore_state()
         return {"id": case_name, "kind": kind, "max_lambda": max_lambda, "weak bus": weak_bus, "converged": converged,
-                "pf_converged": pf_converged, **indices}
+                "pf_converged": pf_converged, "no_nearby_load": no_nearby_load, **indices}
 
 
 # Worker side. Pypowsybl networks cannot be pickled: each worker receives the network as an XIIDM string.
@@ -350,9 +336,9 @@ class CpfContingencyFinder:
         cases = [(BRANCH_KIND, branch_id, [branch_id]) for branch_id in branch_ids]#[:100]
         if without_outage:
             cases += [(NEARBY_LOADS_KIND, NEARBY_LOADS_KIND + branch_id, [branch_id]) for branch_id in branch_ids]
-        cases += [(LOAD_GROUP_KIND, "load" + group, load_ids) for group, load_ids in self.load_groups.items()]
-        cases += [(GENERATOR_GROUP_KIND, "gen" + group, generator_ids)
-                  for group, generator_ids in self.generator_groups.items()]
+        # cases += [(LOAD_GROUP_KIND, "load" + group, load_ids) for group, load_ids in self.load_groups.items()]
+        # cases += [(GENERATOR_GROUP_KIND, "gen" + group, generator_ids)
+        #           for group, generator_ids in self.generator_groups.items()]
         return cases
 
     def find_contingency(self, voltage_thresh=0, without_outage=False):
