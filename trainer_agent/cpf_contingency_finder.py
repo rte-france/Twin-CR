@@ -36,10 +36,11 @@ from fast_cpf import install_fast_cpf
 from generation_dispatch import MAX_LOAD_INCREASE_FRACTION, distribute_load_increase, read_generators
 from pypowsybl_to_andes import pypowsybl_to_andes
 
-# Electrical distance between buses: shortest path over the branches weighted by their series impedance |r + jx| (pu on the
-# system base), symmetric and independent of the slack. A branch contingency increases the loads within
-# MAX_ELECTRICAL_DISTANCE of its ends, and at least MIN_LOADS_NEAR_BRANCH loads.
-MAX_ELECTRICAL_DISTANCE = 0.2
+# Electrical distance between buses: shortest path where crossing a branch costs -ln of the voltage divider it forms
+# (see _build_impedance_graph), i.e. -ln of the voltage attenuation, dimensionless and so independent of the voltage level.
+# A branch contingency increases the loads within MAX_ELECTRICAL_DISTANCE of its ends, and at least
+# MIN_LOADS_NEAR_BRANCH loads.
+MAX_ELECTRICAL_DISTANCE = 10.0
 MIN_LOADS_NEAR_BRANCH = 5
 
 BRANCH_KIND = "branch"
@@ -96,22 +97,29 @@ class CpfRunner:
         self._base_state = self._snapshot_state()
 
     def _build_impedance_graph(self):
-        """Graph of the base case whose edges are the branches, weighted by their series impedance magnitude (pu): the
-        shortest path between two buses is their electrical distance."""
+        """Directed graph of the base case for the electrical distance. Moving from bus i to its neighbour j costs
+        ``-ln(|Y_ij| / |Y_jj|)``: the voltage divider of a current injected at i, i.e. the share of j's admittance carried
+        by the branches towards i. It is dimensionless, so a 63 kV bus is as far from its neighbours as a 400 kV bus
+        (unlike impedances in pu on a common base), and the sum along a path is -ln of the voltage attenuation."""
         system = self.system
         self.position_of_bus_idx = {bus_idx: position for position, bus_idx in enumerate(system.Bus.idx.v)}
         bus_count = len(self.position_of_bus_idx)
-        ends = [np.array([self.position_of_bus_idx[bus_idx] for bus_idx in np.asarray(bus_idx_values)])
-                for bus_idx_values in (system.Line.bus1.v, system.Line.bus2.v)]
-        series_impedance = np.maximum(np.abs(np.asarray(system.Line.r.v) + 1j * np.asarray(system.Line.x.v)), 1e-6)
-        in_service = np.asarray(system.Line.u.v, dtype=bool)
-        self.impedance_graph = sparse.coo_matrix(
-            (series_impedance[in_service], (ends[0][in_service], ends[1][in_service])),
-            shape=(bus_count, bus_count)).tocsr()
+        admittance = system.build_ybus()
+        ybus = sparse.coo_matrix((np.array(admittance.V).ravel(),
+                                  (np.array(admittance.I).ravel(), np.array(admittance.J).ravel())),
+                                 shape=(bus_count, bus_count)).tocsr()
+        diagonal_magnitude = np.maximum(np.abs(ybus.diagonal()), 1e-12)
+        coupling = sparse.coo_matrix(ybus - sparse.diags(ybus.diagonal()))  # branches only
+        coupling.eliminate_zeros()
+        # Entry (i, j) of a directed csgraph is the cost of the edge i -> j: the destination j's diagonal is used.
+        # The ratio is capped below 1 so that every edge has a strictly positive cost (explicit zeros are ambiguous).
+        voltage_ratio = np.clip(np.abs(coupling.data) / diagonal_magnitude[coupling.col], 1e-12, 1.0 - 1e-9)
+        self.impedance_graph = sparse.coo_matrix((-np.log(voltage_ratio), (coupling.row, coupling.col)),
+                                                 shape=(bus_count, bus_count)).tocsr()
 
     def _electrical_distance_from_buses(self, source_bus_positions):
-        """Electrical distance (pu of series impedance) of every bus to the closest of the source buses."""
-        return dijkstra(self.impedance_graph, directed=False, indices=list(source_bus_positions)).min(axis=0)
+        """Electrical distance of every bus to the closest of the source buses."""
+        return dijkstra(self.impedance_graph, directed=True, indices=list(source_bus_positions)).min(axis=0)
 
     def _loads_near_branches(self, branch_ids):
         """Loads still in service close to the ends of the branches (electrical distance), None if the branches have no
