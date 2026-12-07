@@ -13,7 +13,7 @@ base_domain: "localhost"
 # (<public_url>/lobby, <public_url>/keycloak), the sessions at <public_url>/sessions/<session>/<service>. The admin
 # interfaces that users never need (nomad., consul., vault., registry., s3.) are one level further, on
 # <name>.<public_host>.
-public_host: "{{ infra_name ~ '.' ~ base_domain if infra_name is defined else base_domain }}"
+public_host: "{{ infra_name | default('twincr') }}.{{ base_domain }}"
 public_url: "https://{{ public_host }}"
 # Generated once per server on the controller (.generated_secrets), never written by hand. The postgres role sets the
 # database password from it, so that an existing database is aligned on the same value.

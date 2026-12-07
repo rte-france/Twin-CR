@@ -13,8 +13,8 @@ job "dnsmasq" {
       driver = "docker"
 
       config {
-        # From the registry of the cluster (copied by infra:push): Nomad always pulls :latest images, and Docker Hub may be unreachable
-        image        = "{{ hostvars[groups['nomad_servers'][0]]['ansible_facts']['default_ipv4']['address'] }}:5000/4km3/dnsmasq:latest@sha256:0a9c8c4ec1fc87231b87498dff133af72e69e0619e7c0bf611d28f7f58fb6405"
+        # Same image in every environment, pinned by digest on Docker Hub (the cluster registry only has it in production)
+        image        = "4km3/dnsmasq@sha256:52e25fb2601156ab66f6a0872c180b285df7cafaa41267d8d65689f066490641"
         network_mode = "host"
         args = [
           "--keep-in-foreground",
