@@ -7,14 +7,6 @@
 #
 
 ---
-- name: Ensure jq and curl are installed for Keycloak script
-  ansible.builtin.package:
-    name:
-      - jq
-      - curl
-    state: present
-  environment: "{{ proxy_env | default({}) }}"
-
 - name: Ensure Postgres init directory exists
   ansible.builtin.file:
     path: /opt/twincr/postgres/init
@@ -82,7 +74,7 @@
       {{
         (vault_creds_raw.content | b64decode | regex_search('VAULT_ROOT_TOKEN="(.*)"', '\1'))[0]
         if (vault_creds_raw.content is defined)
-        else (vault_root_token | default(vault_token | default('root')))
+        else vault_root_token
       }}
 
 - name: Enable OIDC auth method in Vault
