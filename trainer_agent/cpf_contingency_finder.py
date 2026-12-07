@@ -31,7 +31,8 @@ import pypowsybl as ps
 from tqdm import tqdm
 
 from clusters import get_clusters
-from continuation_powerflow import run_dispatch_cpf
+from andes_voltage_indices import NOT_COMPUTED, compute_voltage_indices
+from continuation_powerflow import dispatch_targets, run_dispatch_cpf
 from fast_cpf import install_fast_cpf
 from generation_dispatch import MAX_LOAD_INCREASE_FRACTION, distribute_load_increase, read_generators
 from pypowsybl_to_andes import pypowsybl_to_andes
@@ -78,7 +79,8 @@ def get_component_type(network, contingency_id):
 class CpfRunner:
     """Holds one ANDES system and runs a continuation power flow on variations of it."""
 
-    def __init__(self, network):
+    def __init__(self, network, compute_indices=True):
+        self.compute_indices = compute_indices  # voltage stability indices (andes_voltage_indices.py) of each case
         self.system = pypowsybl_to_andes(network, add_isolation_pins=True)
         self.system.PFlow.run()
         install_fast_cpf(self.system)  # factorize only the sparse Jacobian instead of the bordered one
@@ -274,10 +276,11 @@ class CpfRunner:
     def run_case(self, kind, case_name, element_ids):
         """Apply the case, run the power flow then the CPF, restore the base case. A case whose power flow or CPF does
         not converge (including an islanded network) gets ``max_lambda = 0``."""
+        pf_converged, indices = False, dict(NOT_COMPUTED)
         try:
             self._apply(kind, element_ids)
             self._discard_cached_factorizations()  # switching devices changes the Jacobian's sparsity pattern
-            pf_converged = bool(self.system.PFlow.run()) 
+            pf_converged = bool(self.system.PFlow.run())
             # The CPF itself increases only the loads concerned: those of the group, or those close to the branch
             if kind == LOAD_GROUP_KIND:
                 increased_load_ids = element_ids
@@ -286,9 +289,13 @@ class CpfRunner:
             else:
                 increased_load_ids = None
             increased_generator_ids = element_ids if kind == GENERATOR_GROUP_KIND else None
+            targets = dispatch_targets(self.system, self.generators, self.load_ids, MAX_LOAD_INCREASE_FRACTION,
+                                       increased_load_ids, increased_generator_ids)
+            if self.compute_indices and pf_converged:
+                indices = compute_voltage_indices(self.system, *targets)
             cpf_converged, weak_bus = run_dispatch_cpf(self.system, self.generators, self.load_ids,
                                                        MAX_LOAD_INCREASE_FRACTION, increased_load_ids,
-                                                       increased_generator_ids)
+                                                       increased_generator_ids, targets=targets)
             cpf_converged = bool(cpf_converged)
             converged = pf_converged and cpf_converged
             max_lambda = float(self.system.CPF.max_lam) if converged else 0.0
@@ -297,17 +304,18 @@ class CpfRunner:
             converged, max_lambda, weak_bus = False, 0.0, None
         finally:
             self._restore_state()
-        return [case_name, max_lambda, weak_bus, converged]
+        return {"id": case_name, "kind": kind, "max_lambda": max_lambda, "weak bus": weak_bus, "converged": converged,
+                "pf_converged": pf_converged, **indices}
 
 
 # Worker side. Pypowsybl networks cannot be pickled: each worker receives the network as an XIIDM string.
 _runner = None
 
 
-def _initialize_worker(network_xiidm):
+def _initialize_worker(network_xiidm, compute_indices):
     global _runner
     andes.config_logger(stream_level=40)
-    _runner = CpfRunner(ps.network.load_from_string("network.xiidm", network_xiidm))
+    _runner = CpfRunner(ps.network.load_from_string("network.xiidm", network_xiidm), compute_indices)
 
 
 def _run_case(case):
@@ -316,9 +324,10 @@ def _run_case(case):
 
 class CpfContingencyFinder:
 
-    def __init__(self, network, n_jobs=10):
+    def __init__(self, network, n_jobs=10, compute_indices=True):
         self.network = network
         self.n_jobs = n_jobs
+        self.compute_indices = compute_indices
         if not network.get_buses()["v_mag"].notna().any():
             ps.loadflow.run_ac(network)
         substation_clusters = get_clusters(25)
@@ -350,13 +359,13 @@ class CpfContingencyFinder:
         if self.n_jobs > 1:
             # Spawn: forking after BLAS / pypowsybl native runtimes were used can hang the children
             with mp.get_context("spawn").Pool(self.n_jobs, initializer=_initialize_worker,
-                                              initargs=(self.network.save_to_string("XIIDM"),)) as pool:
+                                              initargs=(self.network.save_to_string("XIIDM"), self.compute_indices)) as pool:
                 results = list(tqdm(pool.imap_unordered(_run_case, cases, chunksize=4), total=len(cases)))
         else:
-            _initialize_worker(self.network.save_to_string("XIIDM"))
+            _initialize_worker(self.network.save_to_string("XIIDM"), self.compute_indices)
             results = [_run_case(case) for case in tqdm(cases)]
 
-        contingencies = pd.DataFrame(results, columns=["id", "max_lambda", "weak bus", "converged"]).set_index("id")
+        contingencies = pd.DataFrame(results).set_index("id")
         contingencies["component_type"] = [
             get_component_type(self.network, contingency_id) for contingency_id in contingencies.index]
         return contingencies.sort_values("max_lambda")

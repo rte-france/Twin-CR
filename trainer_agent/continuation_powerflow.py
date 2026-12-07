@@ -82,12 +82,14 @@ def dispatch_targets(system, generators, load_ids, load_increase_fraction, incre
 
 
 def run_dispatch_cpf(system, generators, load_ids, load_increase_fraction=MAX_LOAD_INCREASE_FRACTION,
-                     increased_load_ids=None, increased_generator_ids=None):
+                     increased_load_ids=None, increased_generator_ids=None, targets=None):
     """CPF of ``system`` (power flow already solved) towards a load increase of ``load_increase_fraction`` followed by
     the generation (see ``dispatch_targets``): ``max_lam * load_increase_fraction`` is the largest load increase (of the
-    ``increased_load_ids`` only, when given)."""
-    p0_target, q0_target, pg_target = dispatch_targets(
-        system, generators, load_ids, load_increase_fraction, increased_load_ids, increased_generator_ids)
+    ``increased_load_ids`` only, when given). ``targets``: the result of ``dispatch_targets`` if already computed."""
+    if targets is None:
+        targets = dispatch_targets(
+            system, generators, load_ids, load_increase_fraction, increased_load_ids, increased_generator_ids)
+    p0_target, q0_target, pg_target = targets
     system.CPF.config.max_steps = MAX_CPF_STEPS
     
     converged = system.CPF.run(p0_target=p0_target, q0_target=q0_target, pg_target=pg_target)
