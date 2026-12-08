@@ -43,7 +43,8 @@ from pypowsybl_to_andes import pypowsybl_to_andes
 MAX_ELECTRICAL_DISTANCE = 10.0
 MIN_LOADS_NEAR_BRANCH = 5
 
-BRANCH_KIND = "branch"
+BRANCH_KIND = "branch"  # branch outage, all the loads are increased
+BRANCH_LOAD_GROUP_KIND = "branch_load_group"  # branch outage, only the loads close to the branch are increased
 NEARBY_LOADS_KIND = "nearby_loads"  # the loads close to a branch, branch left in service: isolates the effect of the loads
 LOAD_GROUP_KIND = "load_group"
 GENERATOR_GROUP_KIND = "generator_group"
@@ -257,20 +258,20 @@ class CpfRunner:
         system.PQ.p0.v[:] -= change_mw.reindex(load_names).fillna(0.0).to_numpy() / base_mva  # negative load
 
     def _apply(self, kind, element_ids):
-        if kind == BRANCH_KIND:
+        if kind in (BRANCH_KIND, BRANCH_LOAD_GROUP_KIND):
             for branch_id in element_ids:
                 self._open_branch(branch_id)
             self._disconnect_islanded_buses()
 
     def run_case(self, kind, case_name, element_ids):
         """Apply the case, run the power flow then the CPF, restore the base case. A case whose power flow or CPF does
-        not converge (including an islanded network) gets ``max_lambda = 0``. A branch case with no load close to the
+        not converge (including an islanded network) gets ``max_lambda = 0``. A BRANCH_LOAD_GROUP_KIND case with no load close to the
         branch is not run: it is flagged ``no_nearby_load`` and gets ``max_lambda = NaN`` (not to be mistaken for a collapse,
         nor replaced by an increase of all the loads)."""
         pf_converged, indices, no_nearby_load = False, dict(NOT_COMPUTED), False
         try:
             self._apply(kind, element_ids)
-            if kind in (BRANCH_KIND, NEARBY_LOADS_KIND):
+            if kind in (BRANCH_LOAD_GROUP_KIND, NEARBY_LOADS_KIND):
                 increased_load_ids = self._loads_near_branches(element_ids)
                 if increased_load_ids is None:
                     no_nearby_load = True
@@ -281,8 +282,8 @@ class CpfRunner:
             # The CPF itself increases only the loads concerned: those of the group, or those close to the branch
             if kind == LOAD_GROUP_KIND:
                 increased_load_ids = element_ids
-            elif kind not in (BRANCH_KIND, NEARBY_LOADS_KIND):
-                increased_load_ids = None
+            elif kind not in (BRANCH_LOAD_GROUP_KIND, NEARBY_LOADS_KIND):
+                increased_load_ids = None  # all the loads
             increased_generator_ids = element_ids if kind == GENERATOR_GROUP_KIND else None
             targets = dispatch_targets(self.system, self.generators, self.load_ids, MAX_LOAD_INCREASE_FRACTION,
                                        increased_load_ids, increased_generator_ids)
@@ -319,8 +320,11 @@ def _run_case(case):
 
 class CpfContingencyFinder:
 
-    def __init__(self, network, n_jobs=10, compute_indices=True):
+    def __init__(self, network, n_jobs=10, compute_indices=True, increase_nearby_loads_only=False):
+        """``increase_nearby_loads_only``: a branch contingency increases only the loads close to the branch
+        (BRANCH_LOAD_GROUP_KIND) if True, all the loads (BRANCH_KIND) if False."""
         self.network = network
+        self.increase_nearby_loads_only = increase_nearby_loads_only
         self.n_jobs = n_jobs
         self.compute_indices = compute_indices
         if not network.get_buses()["v_mag"].notna().any():
@@ -340,13 +344,14 @@ class CpfContingencyFinder:
         return list(lines.index) + list(transformers.index)
 
     def _cases(self, voltage_thresh, without_outage):
-        branch_ids = self._branch_ids(voltage_thresh)[:100]
-        cases = [(BRANCH_KIND, branch_id, [branch_id]) for branch_id in branch_ids]#[:100]
-        if without_outage:
+        branch_ids = self._branch_ids(voltage_thresh)#[:100]
+        branch_kind = BRANCH_LOAD_GROUP_KIND if self.increase_nearby_loads_only else BRANCH_KIND
+        cases = [(branch_kind, branch_id, [branch_id]) for branch_id in branch_ids]
+        if without_outage and self.increase_nearby_loads_only:  # nothing to compare with when all loads are increased
             cases += [(NEARBY_LOADS_KIND, NEARBY_LOADS_KIND + branch_id, [branch_id]) for branch_id in branch_ids]
-        # cases += [(LOAD_GROUP_KIND, "load" + group, load_ids) for group, load_ids in self.load_groups.items()]
-        # cases += [(GENERATOR_GROUP_KIND, "gen" + group, generator_ids)
-        #           for group, generator_ids in self.generator_groups.items()]
+        cases += [(LOAD_GROUP_KIND, "load" + group, load_ids) for group, load_ids in self.load_groups.items()]
+        cases += [(GENERATOR_GROUP_KIND, "gen" + group, generator_ids)
+                  for group, generator_ids in self.generator_groups.items()]
         return cases
 
     def find_contingency(self, voltage_thresh=0, without_outage=False):
