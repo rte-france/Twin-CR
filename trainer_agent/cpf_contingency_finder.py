@@ -42,6 +42,9 @@ from pypowsybl_to_andes import pypowsybl_to_andes
 # MIN_LOADS_NEAR_BRANCH loads.
 MAX_ELECTRICAL_DISTANCE = 10.0
 MIN_LOADS_NEAR_BRANCH = 5
+# Group cases that do not restrict the CPF to the group: the group first changes by this fixed increase (the generation
+# following), then the CPF increases all the loads.
+INCREASE_LOAD_PERCENT = 30
 
 BRANCH_KIND = "branch"  # branch outage, all the loads are increased
 BRANCH_LOAD_GROUP_KIND = "branch_load_group"  # branch outage, only the loads close to the branch are increased
@@ -81,14 +84,17 @@ def get_component_type(network, contingency_id):
 class CpfRunner:
     """Holds one ANDES system and runs a continuation power flow on variations of it."""
 
-    def __init__(self, network, compute_indices=True):
+    def __init__(self, network, compute_indices=True, increase_nearby_loads_only=True):
         self.compute_indices = compute_indices  # voltage stability indices (andes_voltage_indices.py) of each case
+        self.increase_nearby_loads_only = increase_nearby_loads_only  # the CPF of a group case increases only the group
         self.system = pypowsybl_to_andes(network, add_isolation_pins=True)
         self.system.PFlow.run()
         install_fast_cpf(self.system)  # factorize only the sparse Jacobian instead of the bordered one
 
         self.generators = read_generators(network)
         self.load_ids = list(network.get_loads().index)
+        self.generator_target_p_mw = self.generators["target_p"]
+        self.generator_max_p_mw = self.generators["max_p"]
 
         self.shunt_names = np.asarray(self.system.Shunt.name.v)
         self.isolation_pin_by_bus_idx = {
@@ -257,11 +263,40 @@ class CpfRunner:
         system.PV.p.v[:] += change_pu_of_pv
         system.PQ.p0.v[:] -= change_mw.reindex(load_names).fillna(0.0).to_numpy() / base_mva  # negative load
 
+    def _increase_loads(self, load_ids, increase_fraction):
+        """Increase the loads of the group, the generation following as in the CPF."""
+        load_in_group = np.isin(self.system.PQ.name.v, load_ids)
+        added_load_mw = self.system.PQ.p0.v[load_in_group].sum() * increase_fraction * self.system.config.mva
+        self.system.PQ.p0.v[load_in_group] *= 1 + increase_fraction
+        self.system.PQ.q0.v[load_in_group] *= 1 + increase_fraction
+        self._compensate_with_generation(added_load_mw)
+
+    def _increase_generators(self, generator_ids, increase_fraction):
+        """Increase wind / solar generators (capped at max_p); the controllable generators decrease in proportion to
+        their headroom to compensate. Voltage regulating generators are PV in ANDES, the others PQ (negative load)."""
+        base_mva = self.system.config.mva
+        added_generation_mw = 0.0
+        for generator_id in generator_ids:
+            increased_p_mw = min(self.generator_target_p_mw[generator_id] * (1 + increase_fraction),
+                                 self.generator_max_p_mw[generator_id])
+            added_generation_mw += increased_p_mw - self.generator_target_p_mw[generator_id]
+            increased_p_pu = increased_p_mw / base_mva
+            self.system.PV.p0.v[np.asarray(self.system.PV.name.v) == generator_id] = increased_p_pu
+            self.system.PV.p.v[np.asarray(self.system.PV.name.v) == generator_id] = increased_p_pu
+            self.system.PQ.p0.v[np.asarray(self.system.PQ.name.v) == generator_id] = -increased_p_pu
+        self._compensate_with_generation(-added_generation_mw)  # more generation is less load to supply
+
     def _apply(self, kind, element_ids):
+        increase_fraction = INCREASE_LOAD_PERCENT / 100.
         if kind in (BRANCH_KIND, BRANCH_LOAD_GROUP_KIND):
             for branch_id in element_ids:
                 self._open_branch(branch_id)
             self._disconnect_islanded_buses()
+        elif not self.increase_nearby_loads_only:  # fixed increase of the group, then the CPF increases all the loads
+            if kind == LOAD_GROUP_KIND:
+                self._increase_loads(element_ids, increase_fraction)
+            elif kind == GENERATOR_GROUP_KIND:
+                self._increase_generators(element_ids, increase_fraction)
 
     def run_case(self, kind, case_name, element_ids):
         """Apply the case, run the power flow then the CPF, restore the base case. A case whose power flow or CPF does
@@ -280,11 +315,12 @@ class CpfRunner:
             self._discard_cached_factorizations()  # switching devices changes the Jacobian's sparsity pattern
             pf_converged = bool(self.system.PFlow.run())
             # The CPF itself increases only the loads concerned: those of the group, or those close to the branch
-            if kind == LOAD_GROUP_KIND:
+            if kind == LOAD_GROUP_KIND and self.increase_nearby_loads_only:
                 increased_load_ids = element_ids
             elif kind not in (BRANCH_LOAD_GROUP_KIND, NEARBY_LOADS_KIND):
                 increased_load_ids = None  # all the loads
-            increased_generator_ids = element_ids if kind == GENERATOR_GROUP_KIND else None
+            increased_generator_ids = (element_ids if kind == GENERATOR_GROUP_KIND and self.increase_nearby_loads_only
+                                       else None)
             targets = dispatch_targets(self.system, self.generators, self.load_ids, MAX_LOAD_INCREASE_FRACTION,
                                        increased_load_ids, increased_generator_ids)
             if self.compute_indices and pf_converged:
@@ -308,10 +344,11 @@ class CpfRunner:
 _runner = None
 
 
-def _initialize_worker(network_xiidm, compute_indices):
+def _initialize_worker(network_xiidm, compute_indices, increase_nearby_loads_only):
     global _runner
     andes.config_logger(stream_level=40)
-    _runner = CpfRunner(ps.network.load_from_string("network.xiidm", network_xiidm), compute_indices)
+    _runner = CpfRunner(ps.network.load_from_string("network.xiidm", network_xiidm), compute_indices,
+                         increase_nearby_loads_only)
 
 
 def _run_case(case):
@@ -321,8 +358,10 @@ def _run_case(case):
 class CpfContingencyFinder:
 
     def __init__(self, network, n_jobs=10, compute_indices=True, increase_nearby_loads_only=False):
-        """``increase_nearby_loads_only``: a branch contingency increases only the loads close to the branch
-        (BRANCH_LOAD_GROUP_KIND) if True, all the loads (BRANCH_KIND) if False."""
+        """``increase_nearby_loads_only``: if True, a branch contingency increases only the loads close to the branch
+        (BRANCH_LOAD_GROUP_KIND) and a group case only its own loads / wind and solar generators. If False, a branch
+        contingency increases all the loads (BRANCH_KIND) and a group case first applies the fixed increase
+        INCREASE_LOAD_PERCENT to its elements, then the CPF increases all the loads."""
         self.network = network
         self.increase_nearby_loads_only = increase_nearby_loads_only
         self.n_jobs = n_jobs
@@ -346,12 +385,12 @@ class CpfContingencyFinder:
     def _cases(self, voltage_thresh, without_outage):
         branch_ids = self._branch_ids(voltage_thresh)#[:100]
         branch_kind = BRANCH_LOAD_GROUP_KIND if self.increase_nearby_loads_only else BRANCH_KIND
-        cases = [(branch_kind, branch_id, [branch_id]) for branch_id in branch_ids]
-        if without_outage and self.increase_nearby_loads_only:  # nothing to compare with when all loads are increased
-            cases += [(NEARBY_LOADS_KIND, NEARBY_LOADS_KIND + branch_id, [branch_id]) for branch_id in branch_ids]
-        cases += [(LOAD_GROUP_KIND, "load" + group, load_ids) for group, load_ids in self.load_groups.items()]
-        cases += [(GENERATOR_GROUP_KIND, "gen" + group, generator_ids)
-                  for group, generator_ids in self.generator_groups.items()]
+        # cases = [(branch_kind, branch_id, [branch_id]) for branch_id in branch_ids]
+        # if without_outage and self.increase_nearby_loads_only:  # nothing to compare with when all loads are increased
+        #     cases += [(NEARBY_LOADS_KIND, NEARBY_LOADS_KIND + branch_id, [branch_id]) for branch_id in branch_ids]
+        cases = [(LOAD_GROUP_KIND, "load" + group, load_ids) for group, load_ids in self.load_groups.items()]
+        # cases = [(GENERATOR_GROUP_KIND, "gen" + group, generator_ids)
+        #           for group, generator_ids in self.generator_groups.items()]
         return cases
 
     def find_contingency(self, voltage_thresh=0, without_outage=False):
@@ -365,10 +404,11 @@ class CpfContingencyFinder:
         if self.n_jobs > 1:
             # Spawn: forking after BLAS / pypowsybl native runtimes were used can hang the children
             with mp.get_context("spawn").Pool(self.n_jobs, initializer=_initialize_worker,
-                                              initargs=(self.network.save_to_string("XIIDM"), self.compute_indices)) as pool:
+                                              initargs=(self.network.save_to_string("XIIDM"), self.compute_indices,
+                                                self.increase_nearby_loads_only)) as pool:
                 results = list(tqdm(pool.imap_unordered(_run_case, cases, chunksize=4), total=len(cases)))
         else:
-            _initialize_worker(self.network.save_to_string("XIIDM"), self.compute_indices)
+            _initialize_worker(self.network.save_to_string("XIIDM"), self.compute_indices, self.increase_nearby_loads_only)
             results = [_run_case(case) for case in tqdm(cases)]
 
         contingencies = pd.DataFrame(results).set_index("id")
