@@ -17,6 +17,7 @@ The pypowsybl network is converted to ANDES once per worker. A contingency is ap
 base case is restored after each case.
 """
 
+import functools
 import multiprocessing as mp
 import os
 
@@ -51,6 +52,12 @@ BRANCH_LOAD_GROUP_KIND = "branch_load_group"  # branch outage, only the loads cl
 NEARBY_LOADS_KIND = "nearby_loads"  # the loads close to a branch, branch left in service: isolates the effect of the loads
 LOAD_GROUP_KIND = "load_group"
 GENERATOR_GROUP_KIND = "generator_group"
+
+# Kinds of cases to build (CpfContingencyFinder.build_cases). The branch kind of a case depends on the load increase mode.
+CASE_KIND_BRANCH = "branch"
+CASE_KIND_LOAD_GROUP = LOAD_GROUP_KIND
+CASE_KIND_GENERATOR_GROUP = GENERATOR_GROUP_KIND
+ALL_CASE_KINDS = (CASE_KIND_BRANCH, CASE_KIND_LOAD_GROUP, CASE_KIND_GENERATOR_GROUP)
 
 
 def group_elements_by_cluster(network, element_type, substation_clusters):
@@ -298,8 +305,9 @@ class CpfRunner:
             elif kind == GENERATOR_GROUP_KIND:
                 self._increase_generators(element_ids, increase_fraction)
 
-    def run_case(self, kind, case_name, element_ids):
-        """Apply the case, run the power flow then the CPF, restore the base case. A case whose power flow or CPF does
+    def run_case(self, kind, case_name, element_ids, run_cpf=True):
+        """Apply the case, run the power flow then the CPF, restore the base case. With ``run_cpf=False`` only the power
+        flow and the voltage indices are computed (screening): ``max_lambda`` is NaN and ``converged`` is the power flow's. A case whose power flow or CPF does
         not converge (including an islanded network) gets ``max_lambda = 0``. A BRANCH_LOAD_GROUP_KIND case with no load close to the
         branch is not run: it is flagged ``no_nearby_load`` and gets ``max_lambda = NaN`` (not to be mistaken for a collapse,
         nor replaced by an increase of all the loads)."""
@@ -324,13 +332,15 @@ class CpfRunner:
             targets = dispatch_targets(self.system, self.generators, self.load_ids, MAX_LOAD_INCREASE_FRACTION,
                                        increased_load_ids, increased_generator_ids)
             if self.compute_indices and pf_converged:
-                indices = compute_voltage_indices(self.system, *targets)
-            cpf_converged, weak_bus = run_dispatch_cpf(self.system, self.generators, self.load_ids,
-                                                       MAX_LOAD_INCREASE_FRACTION, increased_load_ids,
-                                                       increased_generator_ids, targets=targets)
-            cpf_converged = bool(cpf_converged)
-            converged = pf_converged and cpf_converged
-            max_lambda = float(self.system.CPF.max_lam) if converged else 0.0
+                indices = compute_voltage_indices(self.system, *targets, only_voltage_tangent=True)
+            if run_cpf:
+                cpf_converged, weak_bus = run_dispatch_cpf(self.system, self.generators, self.load_ids,
+                                                           MAX_LOAD_INCREASE_FRACTION, increased_load_ids,
+                                                           increased_generator_ids, targets=targets)
+                converged = pf_converged and bool(cpf_converged)
+                max_lambda = float(self.system.CPF.max_lam) if converged else 0.0
+            else:
+                converged, max_lambda, weak_bus = pf_converged, np.nan, None
         except Exception as error:  # singular Jacobian, ... ANDES raises various errors on a broken network
             print(f"CPF failed for {case_name}: {error!r}")
             converged, max_lambda, weak_bus = False, 0.0, None
@@ -351,8 +361,8 @@ def _initialize_worker(network_xiidm, compute_indices, increase_nearby_loads_onl
                          increase_nearby_loads_only)
 
 
-def _run_case(case):
-    return _runner.run_case(*case)
+def _run_case(case, run_cpf=True):
+    return _runner.run_case(*case, run_cpf=run_cpf)
 
 
 class CpfContingencyFinder:
@@ -382,39 +392,53 @@ class CpfContingencyFinder:
         # return [".ALGR 7 .LIXH 1", ".ALGR 7 .OBER 1", ".ANDU 7 Z.AND 1", ".AVELL72AVELI"]
         return list(lines.index) + list(transformers.index)
 
-    def _cases(self, voltage_thresh, without_outage):
-        branch_ids = self._branch_ids(voltage_thresh)#[:100]
-        branch_kind = BRANCH_LOAD_GROUP_KIND if self.increase_nearby_loads_only else BRANCH_KIND
-        # cases = [(branch_kind, branch_id, [branch_id]) for branch_id in branch_ids]
-        # if without_outage and self.increase_nearby_loads_only:  # nothing to compare with when all loads are increased
-        #     cases += [(NEARBY_LOADS_KIND, NEARBY_LOADS_KIND + branch_id, [branch_id]) for branch_id in branch_ids]
-        cases = [(LOAD_GROUP_KIND, "load" + group, load_ids) for group, load_ids in self.load_groups.items()]
-        # cases = [(GENERATOR_GROUP_KIND, "gen" + group, generator_ids)
-        #           for group, generator_ids in self.generator_groups.items()]
+    def build_cases(self, voltage_thresh=0, without_outage=False, kinds=ALL_CASE_KINDS):
+        """Cases ``(kind, case id, element ids)`` of the requested ``kinds`` (CASE_KIND_* constants). The branch cases
+        are of kind BRANCH_LOAD_GROUP_KIND if ``increase_nearby_loads_only``, else BRANCH_KIND."""
+        cases = []
+        if CASE_KIND_BRANCH in kinds:
+            branch_kind = BRANCH_LOAD_GROUP_KIND if self.increase_nearby_loads_only else BRANCH_KIND
+            branch_ids = self._branch_ids(voltage_thresh)
+            cases += [(branch_kind, branch_id, [branch_id]) for branch_id in branch_ids]
+            if without_outage and self.increase_nearby_loads_only:  # nothing to compare with when all loads are increased
+                cases += [(NEARBY_LOADS_KIND, NEARBY_LOADS_KIND + branch_id, [branch_id]) for branch_id in branch_ids]
+        if CASE_KIND_LOAD_GROUP in kinds:
+            cases += [(LOAD_GROUP_KIND, "load" + group, load_ids) for group, load_ids in self.load_groups.items()]
+        if CASE_KIND_GENERATOR_GROUP in kinds:
+            cases += [(GENERATOR_GROUP_KIND, "gen" + group, generator_ids)
+                      for group, generator_ids in self.generator_groups.items()]
         return cases
 
-    def find_contingency(self, voltage_thresh=0, without_outage=False):
-        """DataFrame indexed by case id (branch id, "load<group>" or "gen<group>"), sorted by ascending max_lambda.
-
-        ``without_outage``: also run each branch's nearby loads with the branch in service, reported in the column
-        ``max_lambda_without_outage`` of the branch: the difference with ``max_lambda`` is the effect of the outage."""
-        cases = self._cases(voltage_thresh, without_outage)
-        print("Starting continuation power flow analysis of", len(cases), "cases")
+    def run_cases(self, cases, run_cpf=True):
+        """Run the cases (see ``build_cases``). DataFrame indexed by case id: sorted by ascending max_lambda, or, when
+        ``run_cpf=False`` (voltage indices only, see ``CpfRunner.run_case``), by descending tangent_voltage_norm."""
+        print("Starting", "continuation power flow" if run_cpf else "voltage index screening", "of", len(cases), "cases")
+        run_case = functools.partial(_run_case, run_cpf=run_cpf)
+        network_xiidm = self.network.save_to_string("XIIDM")
 
         if self.n_jobs > 1:
             # Spawn: forking after BLAS / pypowsybl native runtimes were used can hang the children
             with mp.get_context("spawn").Pool(self.n_jobs, initializer=_initialize_worker,
-                                              initargs=(self.network.save_to_string("XIIDM"), self.compute_indices,
-                                                self.increase_nearby_loads_only)) as pool:
-                results = list(tqdm(pool.imap_unordered(_run_case, cases, chunksize=4), total=len(cases)))
+                                              initargs=(network_xiidm, self.compute_indices,
+                                                        self.increase_nearby_loads_only)) as pool:
+                results = list(tqdm(pool.imap_unordered(run_case, cases, chunksize=4), total=len(cases)))
         else:
-            _initialize_worker(self.network.save_to_string("XIIDM"), self.compute_indices, self.increase_nearby_loads_only)
-            results = [_run_case(case) for case in tqdm(cases)]
+            _initialize_worker(network_xiidm, self.compute_indices, self.increase_nearby_loads_only)
+            results = [run_case(case) for case in tqdm(cases)]
 
         contingencies = pd.DataFrame(results).set_index("id")
         contingencies["component_type"] = [
             get_component_type(self.network, contingency_id) for contingency_id in contingencies.index]
-        return contingencies.sort_values("max_lambda")
+        if run_cpf:
+            return contingencies.sort_values("max_lambda")
+        return contingencies.sort_values("tangent_voltage_norm", ascending=False)
+
+    def find_contingency(self, voltage_thresh=0, without_outage=False, kinds=ALL_CASE_KINDS, run_cpf=True):
+        """DataFrame indexed by case id (branch id, "load<group>" or "gen<group>"), see ``run_cases``.
+
+        ``without_outage``: also run each branch's nearby loads with the branch in service (kind NEARBY_LOADS_KIND): the
+        difference with the branch's ``max_lambda`` is the effect of the outage."""
+        return self.run_cases(self.build_cases(voltage_thresh, without_outage, kinds), run_cpf)
 
 
 if __name__ == "__main__":
@@ -423,6 +447,6 @@ if __name__ == "__main__":
     load_dotenv()
     net = ps.network.load("temp copy.xiidm")
     finder = CpfContingencyFinder(net, n_jobs=10)#os.cpu_count())
-    cpf_contingencies = finder.find_contingency(voltage_thresh=300, without_outage=True)
+    cpf_contingencies = finder.find_contingency(voltage_thresh=300, without_outage=True, kinds=(CASE_KIND_LOAD_GROUP,))
     cpf_contingencies.to_csv("cpf_contingencies.csv")
     print(cpf_contingencies.head(20))

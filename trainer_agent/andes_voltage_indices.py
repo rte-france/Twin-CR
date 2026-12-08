@@ -127,7 +127,7 @@ def _dominant_modes(operator, mode_count):
     return eigenvalues[order], eigenvectors[:, order]
 
 
-def compute_voltage_indices(system, p0_target, q0_target, pg_target, mode_count=CRITICAL_MODE_COUNT):
+def compute_voltage_indices(system, p0_target, q0_target, pg_target, mode_count=CRITICAL_MODE_COUNT, only_voltage_tangent=False):
     """
     Indices of the solved power flow of ``system`` along the CPF direction given by the targets (arguments of
     ``CPF.run``, e.g. from ``continuation_powerflow.dispatch_targets``). The state of ``system`` is left unchanged.
@@ -165,69 +165,70 @@ def compute_voltage_indices(system, p0_target, q0_target, pg_target, mode_count=
             indices["tangent_voltage_max"] = float(voltage_slope.max())
             indices["tangent_weak_bus"] = bus_names[free_buses[np.argmax(voltage_slope)]]
 
-            # 2. Modes of the reduced Jacobian, through the largest ones of its inverse (PQ voltage block of inv(J))
-            def restrict(vector):
-                return np.ravel(vector)[free_addresses]
+            if not only_voltage_tangent:
+                # 2. Modes of the reduced Jacobian, through the largest ones of its inverse (PQ voltage block of inv(J))
+                def restrict(vector):
+                    return np.ravel(vector)[free_addresses]
 
-            def embed(vector):
-                full = np.zeros(size, dtype=np.result_type(vector, float))
-                full[free_addresses] = np.ravel(vector)
-                return full
+                def embed(vector):
+                    full = np.zeros(size, dtype=np.result_type(vector, float))
+                    full[free_addresses] = np.ravel(vector)
+                    return full
 
-            free_count = free_addresses.size
-            inverse_reduced = sparse_linalg.LinearOperator(
-                (free_count, free_count), dtype=float,
-                matvec=lambda vector: restrict(_solve(lu, embed(vector))),
-                rmatvec=lambda vector: restrict(_solve(lu, embed(vector), transposed=True)))
-            transposed_operator = sparse_linalg.LinearOperator(
-                (free_count, free_count), dtype=float, matvec=inverse_reduced.rmatvec, rmatvec=inverse_reduced.matvec)
-            inverse_eigenvalues, right_vectors = _dominant_modes(inverse_reduced, mode_count)
-            left_inverse_eigenvalues, left_vectors = _dominant_modes(transposed_operator, mode_count)
-            indices["min_eigenvalue"] = float(1.0 / np.abs(inverse_eigenvalues[0]))
+                free_count = free_addresses.size
+                inverse_reduced = sparse_linalg.LinearOperator(
+                    (free_count, free_count), dtype=float,
+                    matvec=lambda vector: restrict(_solve(lu, embed(vector))),
+                    rmatvec=lambda vector: restrict(_solve(lu, embed(vector), transposed=True)))
+                transposed_operator = sparse_linalg.LinearOperator(
+                    (free_count, free_count), dtype=float, matvec=inverse_reduced.rmatvec, rmatvec=inverse_reduced.matvec)
+                inverse_eigenvalues, right_vectors = _dominant_modes(inverse_reduced, mode_count)
+                left_inverse_eigenvalues, left_vectors = _dominant_modes(transposed_operator, mode_count)
+                indices["min_eigenvalue"] = float(1.0 / np.abs(inverse_eigenvalues[0]))
 
-            modes = []  # (inverse eigenvalue, right vector, left vector) of the modes found by both runs
-            for inverse_eigenvalue, right_vector in zip(inverse_eigenvalues, right_vectors.T):
-                for candidate, left_vector in zip(left_inverse_eigenvalues, left_vectors.T):
-                    if abs(candidate - inverse_eigenvalue) <= EIGENVALUE_MATCH_TOLERANCE * abs(inverse_eigenvalue):
-                        modes.append((inverse_eigenvalue, right_vector, left_vector))
-                        break
-                    if abs(np.conj(candidate) - inverse_eigenvalue) <= EIGENVALUE_MATCH_TOLERANCE * abs(inverse_eigenvalue):
-                        modes.append((inverse_eigenvalue, right_vector, np.conj(left_vector)))
-                        break
-            if not modes:
-                return indices
+                modes = []  # (inverse eigenvalue, right vector, left vector) of the modes found by both runs
+                for inverse_eigenvalue, right_vector in zip(inverse_eigenvalues, right_vectors.T):
+                    for candidate, left_vector in zip(left_inverse_eigenvalues, left_vectors.T):
+                        if abs(candidate - inverse_eigenvalue) <= EIGENVALUE_MATCH_TOLERANCE * abs(inverse_eigenvalue):
+                            modes.append((inverse_eigenvalue, right_vector, left_vector))
+                            break
+                        if abs(np.conj(candidate) - inverse_eigenvalue) <= EIGENVALUE_MATCH_TOLERANCE * abs(inverse_eigenvalue):
+                            modes.append((inverse_eigenvalue, right_vector, np.conj(left_vector)))
+                            break
+                if not modes:
+                    return indices
 
-            # The mode excited by the direction: largest component of the voltage response ``dV/dlambda`` on a mode
-            voltage_response = tangent[free_addresses]
-            excitation = [abs(np.dot(left_vector, voltage_response) / np.dot(left_vector, right_vector))
-                          for _, right_vector, left_vector in modes]
-            excited = int(np.argmax(excitation))
-            indices["excited_eigenvalue"] = float(1.0 / np.abs(modes[excited][0]))
-            _, excited_right, excited_left = modes[excited]
-            participation = np.real(excited_right * excited_left / np.dot(excited_left, excited_right))
-            indices["participation_bus"] = bus_names[free_buses[np.argmax(np.abs(participation))]]
+                # The mode excited by the direction: largest component of the voltage response ``dV/dlambda`` on a mode
+                voltage_response = tangent[free_addresses]
+                excitation = [abs(np.dot(left_vector, voltage_response) / np.dot(left_vector, right_vector))
+                            for _, right_vector, left_vector in modes]
+                excited = int(np.argmax(excitation))
+                indices["excited_eigenvalue"] = float(1.0 / np.abs(modes[excited][0]))
+                _, excited_right, excited_left = modes[excited]
+                participation = np.real(excited_right * excited_left / np.dot(excited_left, excited_right))
+                indices["participation_bus"] = bus_names[free_buses[np.argmax(np.abs(participation))]]
 
-            # 3. Variation of each eigenvalue along the tangent: dJ by finite difference of J along (t, lambda)
-            system.dae.y[:] = direction.base_y + JACOBIAN_FINITE_DIFFERENCE_STEP * tangent
-            direction.set(JACOBIAN_FINITE_DIFFERENCE_STEP)
-            jacobian_variation = (_jacobian(system) - jacobian) / JACOBIAN_FINITE_DIFFERENCE_STEP
-            direction.set(0.0)
-            system.dae.y[:] = direction.base_y
+                # 3. Variation of each eigenvalue along the tangent: dJ by finite difference of J along (t, lambda)
+                system.dae.y[:] = direction.base_y + JACOBIAN_FINITE_DIFFERENCE_STEP * tangent
+                direction.set(JACOBIAN_FINITE_DIFFERENCE_STEP)
+                jacobian_variation = (_jacobian(system) - jacobian) / JACOBIAN_FINITE_DIFFERENCE_STEP
+                direction.set(0.0)
+                system.dae.y[:] = direction.base_y
 
-            lambda_estimates = []
-            for inverse_eigenvalue, right_vector, left_vector in modes:
-                right_response = _solve(lu, embed(right_vector))
-                left_response = _solve(lu, embed(left_vector), transposed=True)
-                inverse_eigenvalue_slope = -np.dot(left_response, jacobian_variation @ right_response) \
-                    / np.dot(left_vector, right_vector)
-                eigenvalue = np.real(1.0 / inverse_eigenvalue)
-                eigenvalue_slope = np.real(-inverse_eigenvalue_slope / inverse_eigenvalue ** 2)
-                distance_ratio = -eigenvalue / eigenvalue_slope  # lambda to reach mu = 0 if mu were linear
-                lambda_estimates.append(distance_ratio / 2.0 if distance_ratio > 0 else np.inf)
-                if len(lambda_estimates) == excited + 1:
-                    indices["eigenvalue_slope"] = float(eigenvalue_slope)
-            indices["lambda_estimate"] = float(lambda_estimates[excited])
-            indices["lambda_estimate_min"] = float(min(lambda_estimates))
+                lambda_estimates = []
+                for inverse_eigenvalue, right_vector, left_vector in modes:
+                    right_response = _solve(lu, embed(right_vector))
+                    left_response = _solve(lu, embed(left_vector), transposed=True)
+                    inverse_eigenvalue_slope = -np.dot(left_response, jacobian_variation @ right_response) \
+                        / np.dot(left_vector, right_vector)
+                    eigenvalue = np.real(1.0 / inverse_eigenvalue)
+                    eigenvalue_slope = np.real(-inverse_eigenvalue_slope / inverse_eigenvalue ** 2)
+                    distance_ratio = -eigenvalue / eigenvalue_slope  # lambda to reach mu = 0 if mu were linear
+                    lambda_estimates.append(distance_ratio / 2.0 if distance_ratio > 0 else np.inf)
+                    if len(lambda_estimates) == excited + 1:
+                        indices["eigenvalue_slope"] = float(eigenvalue_slope)
+                indices["lambda_estimate"] = float(lambda_estimates[excited])
+                indices["lambda_estimate_min"] = float(min(lambda_estimates))
     except (RuntimeError, ArithmeticError, sparse_linalg.ArpackNoConvergence, sparse_linalg.ArpackError):
         pass  # singular Jacobian / no convergence: keep what was computed, the rest stays NaN
     return indices

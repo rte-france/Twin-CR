@@ -17,7 +17,7 @@ not be computed (NaN) is ranked as the most critical, since nothing rules it out
 
 Usage (from the repository root), with the CSV written by ``cpf_contingency_finder.py`` (it contains the indices):
     python trainer_agent/scripts/voltage_index_recall.py --cpf-csv cpf_contingencies.csv \
-        [--baseline-csv contingencies.csv]   # min_singular_value and l_index of the pandapower indices, by id
+        [--baseline-csv contingencies.csv]   # pandapower indices (min_singular_value, l_index...), by id; default contingencies.csv, 'none' to skip
 """
 
 import argparse
@@ -79,16 +79,21 @@ def recall_table(evaluated: pd.DataFrame, index_columns, top_k_values, budget_fa
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--cpf-csv", default="cpf_contingencies copy 10.csv")
-    parser.add_argument("--baseline-csv", default=None, help="CSV with id, min_singular_value, l_index")
+    parser.add_argument("--baseline-csv", default="contingencies.csv",
+                        help="CSV with id and the pandapower indices (min_singular_value, l_index); 'none' to skip")
     parser.add_argument("--top-k", type=int, nargs="+", default=DEFAULT_TOP_K)
     parser.add_argument("--budget-factors", type=int, nargs="+", default=DEFAULT_BUDGET_FACTORS)
     parser.add_argument("--output-csv", default=None, help="write the recall tables to this CSV")
     arguments = parser.parse_args()
 
     cases = pd.read_csv(arguments.cpf_csv)
-    if arguments.baseline_csv:
-        baseline = pd.read_csv(arguments.baseline_csv)[["id", "min_singular_value", "l_index"]]
-        cases = cases.merge(baseline, on="id", how="left")
+    if arguments.baseline_csv.lower() != "none":
+        baseline = pd.read_csv(arguments.baseline_csv)
+        baseline_index_columns = [column for column in baseline if column in INDEX_LARGER_IS_WEAKER]
+        already_present_columns = [column for column in baseline_index_columns if column in cases]
+        cases = cases.drop(columns=already_present_columns).merge(
+            baseline[["id"] + baseline_index_columns], on="id", how="left"
+        )
     cases["kind"] = case_kind(cases)
     if "pf_converged" not in cases:
         cases["pf_converged"] = cases["converged"]  # older CSV: a diverged power flow and CPF are not told apart

@@ -27,7 +27,7 @@ from scipy import stats
 OUTLIER_LAMBDA_THRESHOLD = -0.1
 
 
-PREDICTOR_COLUMNS = ["min_singular_value", "l_index"]
+PREDICTOR_COLUMNS = ["min_singular_value", "l_index", "tangent_voltage_norm"]
 
 
 def print_correlations(subset_name: str, contingencies: pd.DataFrame, predictor_column: str) -> None:
@@ -74,7 +74,7 @@ def plot_scatter(converged_contingencies: pd.DataFrame, predictor_column: str, o
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--cpf-csv", default="cpf_contingencies.csv")
+    parser.add_argument("--cpf-csv", default="cpf_contingencies copy 10.csv")
     parser.add_argument("--singular-value-csv", default="contingencies.csv")
     parser.add_argument("--output-plot", default="lambda_vs_singular_value.png")
     arguments = parser.parse_args()
