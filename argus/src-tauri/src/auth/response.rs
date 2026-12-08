@@ -44,19 +44,13 @@ pub const HTML_RESPONSE: &str = r#"<!DOCTYPE html>
       margin-bottom: 16px;
     }
     h1 { font-size: 20px; margin: 0 0 12px; color: #f8fafc; }
-    p { font-size: 14px; line-height: 1.5; color: #94a3b8; margin: 0 0 20px; }
-    .hint { font-size: 12px; color: #64748b; }
+    p { font-size: 14px; line-height: 1.5; color: #94a3b8; margin: 0; }
   </style>
 </head>
 <body>
   <div class="card">
-    <span class="badge">macOS Dev Mode</span>
     <h1>Authentication Successful</h1>
-    <p>You are now connected to Argus. You can safely close this browser window and return to the application.</p>
-    <div class="hint">Window will try to close automatically...</div>
+    <p>You have successfully signed into Argus and can close this tab at any time.</p>
   </div>
-  <script>
-    setTimeout(() => { window.close(); }, 1200);
-  </script>
 </body>
 </html>"#;
