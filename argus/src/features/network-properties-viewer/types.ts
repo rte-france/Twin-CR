@@ -27,12 +27,14 @@ export interface NetworkPropertiesPanel {
   params: {
     componentType: string;
     config: ComponentTypeConfig;
+    elementIds?: string[];  // Only these elements of the component type, all if absent
   };
 }
 
 export interface ElementSchemaResponse {
   columns: string[];
   ids: string[];
+  dynamic_model: boolean;  // componentType is a library of Dynawo dynamic models (e.g. DYNModelOmegaRef), not a network component type
 }
 
 export type ElementRowsResponse = Record<string, (string | number | boolean | null)[]>;

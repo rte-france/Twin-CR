@@ -10,7 +10,7 @@ import {
   createSignal, createEffect, createMemo,
   onMount, onCleanup, Show, type Component,
 } from "solid-js";
-import { ComponentTypeConfig } from "../types";
+import { ComponentTypeConfig, defaultComponentTypeConfig } from "../types";
 import { createGrid, type GridApi, type ColDef, type GridOptions } from "ag-grid-community";
 import { AllCommunityModule, ModuleRegistry } from "ag-grid-community";
 import { DslCommand, editsToCommands } from "./dslUtils";
@@ -20,12 +20,43 @@ import { Mode } from "@/services/app-mode";
 import { agGridCustomTheme } from "@/styles/agGridCustomTheme";
 import { useElementData } from "../hooks/useElementData";
 import { usePendingEdits } from "../hooks/usePendingEdits";
+import { backendGet } from "@/services/backend";
+import { openInCentral } from "@/utils/openInCentral";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
 interface NetworkPropertiesViewerProps {
   componentType: string;
   config: ComponentTypeConfig;
+  elementIds?: string[];
+}
+
+interface DynamicModelConnection {
+  model: string;
+  lib: string | null;
+  static_id: string | null;
+  type: string | null;  // Network component type of static_id
+}
+
+// Open a table per network component type of the elements connected to a dynamic model (e.g. the generators of the OmegaRef)
+async function openConnectedElements(modelId: string) {
+  const connections = await backendGet<DynamicModelConnection[]>(
+    `/network/dynamic-model-connections?id=${encodeURIComponent(modelId)}`,
+  );
+  const idsByType = new Map<string, string[]>();
+  for (const { static_id, type } of connections) {
+    if (static_id && type) idsByType.set(type, [...(idsByType.get(type) ?? []), static_id]);
+  }
+  // The largest group last, so that it is the active tab (e.g. the generators, rather than a pilot point busbar section)
+  const groups = [...idsByType].sort(([, a], [, b]) => a.length - b.length);
+  for (const [type, ids] of groups) {
+    openInCentral({
+      id: `network-properties-${modelId}-${type}`,
+      title: `${modelId} — ${type.replace(/_/g, " ")}s`,
+      elementTag: "network-properties-viewer",
+      params: { componentType: type, config: defaultComponentTypeConfig(), elementIds: [...new Set(ids)] },
+    });
+  }
 }
 
 function evaluateCustomColumn(expression: string, row: Record<string, unknown>): unknown {
@@ -64,7 +95,7 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
   } = useElementData(
     () => props.componentType,
     applyBatchUpdate,
-    undefined,
+    props.elementIds ? () => props.elementIds! : undefined,
     visibleIds
   );
   const { pendingEdits, committedEdits, addEdit, commitEdit, clearEdits, hasEdits } = usePendingEdits();
@@ -107,10 +138,11 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
       resizable: true,
       filter: false,
       cellStyle: { fontFamily: "monospace" },
+      autoHeaderHeight: true,  // Header on two lines: the name, then the source badge
       headerComponent: class {
         private el: HTMLElement = document.createElement("div");
         init() {
-          this.el.className = "flex items-center gap-1.5 h-full";
+          this.el.className = "flex flex-col items-start justify-center gap-0.5 py-1";
           const label = document.createElement("span");
           label.innerText = side ? `${kind} (${side})` : kind;
           const badge = document.createElement("span");
@@ -155,7 +187,7 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
     const rows = allRows();
     if (!s || !rows) return null;
 
-    return s.ids.map((id) => {
+    return (props.elementIds ?? s.ids).filter((id) => id in rows).map((id) => {
       const values = rows[id] ?? [];
       const row: Record<string, unknown> = {};
       s.columns.forEach((col, i) => { row[col] = values[i] ?? null; });
@@ -189,6 +221,7 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
       paginationPageSize: 50,
       paginationPageSizeSelector: [50, 100, 250, 500],
       defaultColDef: {
+        minWidth: 60,
         filter: true,
         sortable: true,
         resizable: true,
@@ -199,6 +232,11 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
         },
       },
       getRowId: (params) => params.data.id,
+      onRowDoubleClicked: (event) => {
+        if (schema()?.dynamic_model && event.data?.id) {
+          openConnectedElements(event.data.id).catch((e) => console.error(`Failed to open the elements connected to ${event.data.id}`, e));
+        }
+      },
       onCellValueChanged: (event) => {
         addEdit({
           rowId: event.data.id,
@@ -208,7 +246,7 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
         });
       },
       onPaginationChanged: () => updateVisibleIds(),
-      onFirstDataRendered: () => updateVisibleIds(),
+      onFirstDataRendered: () => { updateVisibleIds(); autoSizeColumns(); },
       onFilterChanged: () => updateVisibleIds(),
       onSortChanged: () => updateVisibleIds(),
     };
@@ -219,7 +257,10 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
   // Update col defs reactively
   createEffect(() => {
     const defs = colDefs();
-    if (gridApi) gridApi.setGridOption("columnDefs", defs);
+    if (gridApi) {
+      gridApi.setGridOption("columnDefs", defs);
+      autoSizeColumns();  // e.g. the dynamic columns, added once the mapping is loaded
+    }
   });
 
   // Update row data reactively
@@ -235,6 +276,9 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
     pendingEdits();
     if (gridApi) gridApi.refreshCells({ force: true });
   });
+
+  // Fit the columns to their header and the rendered cells (default 200 px each), so that more columns fit on screen
+  const autoSizeColumns = () => gridApi?.autoSizeAllColumns();
 
   // Derive visible topics from current page
   const updateVisibleIds = () => {
@@ -256,7 +300,7 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
     gridApi?.destroy();
   });
 
-  const dslCommands = createMemo(() => editsToCommands(pendingEdits(), props.componentType));
+  const dslCommands = createMemo(() => editsToCommands(pendingEdits(), props.componentType, schema()?.dynamic_model ?? false));
 
   const handleCommit = () => {
     if (mode() === Mode.Scada) {

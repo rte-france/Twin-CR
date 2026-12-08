@@ -37,6 +37,7 @@ import org.TwinCR.argus_backends.common.core.ifl.InformationFlowModelLayout;
 import org.TwinCR.argus_backends.common.core.ifl.SvgRenderer;
 import org.TwinCR.argus_backends.common.datamodel.Value;
 import org.TwinCR.argus_backends.common.gridmodel.ControlSenderCommon;
+import org.TwinCR.argus_backends.common.gridmodel.DynamicModels;
 import org.TwinCR.argus_backends.common.gridmodel.GridModel;
 import org.TwinCR.argus_backends.common.gridmodel.NetworkTableExtractor;
 import org.TwinCR.argus_backends.common.gridmodel.TitienDiagramLabelProvider;
@@ -115,6 +116,9 @@ public abstract class ApiServerCommon {
     protected final ControllableSwitchStyleProvider controllableSwitchStyleProvider;
     protected final AlarmService alarmService;
     protected final SynopticStore synopticStore;
+    protected final DynamicModels dynamicModels;
+    // Network component tables, then a table per dynamic model library
+    protected final Map<String, NetworkTableExtractor.NetworkTable> networkTables = new LinkedHashMap<>();
 
     private static final Set<SseTopicSubscriber> clients = ConcurrentHashMap.newKeySet();
     private static final ScheduledExecutorService sseClientsManager = Executors.newSingleThreadScheduledExecutor();
@@ -181,6 +185,12 @@ public abstract class ApiServerCommon {
         // Alarms detected by the Orchestrator for the values seen by this backend (Alarms.GameMaster or Alarms.HMI.<location>)
         this.alarmService = new AlarmService(conn, "Alarms." + telemetryConsumer.subjectPrefix());
         this.synopticStore = new SynopticStore(config);
+        this.dynamicModels = loadDynamicModels(config);
+        networkTables.putAll(GridModel.getNetworkStaticParameters());
+        dynamicModels.tables(id -> controlSender.controlKinds(id).stream()
+            .filter(kind -> controlSender.isControllable(id, kind))
+            .collect(Collectors.toCollection(java.util.LinkedHashSet::new))
+        ).forEach(networkTables::putIfAbsent);
 
         Server server = new Server();
         HttpConfiguration httpConfig = new HttpConfiguration();
@@ -236,6 +246,7 @@ public abstract class ApiServerCommon {
         registry.add(new NetworkLocationHandler());
         registry.add(new NetworkComponentSchemaHandler());
         registry.add(new NetworkComponentRowsHandler());
+        registry.add(new DynamicModelConnectionsHandler());
         registry.add(new SubHandler());
         registry.add(new SubDynawoConstraintsHandler());
         registry.add(new SubScadaCommandsHandler());
@@ -691,7 +702,7 @@ public abstract class ApiServerCommon {
     class NetworkComponentTypesHandler extends RouteHandler {
         @Override public String path() { return "/network/component-types"; }
 
-        private final Map<String, NetworkTableExtractor.NetworkTable> tables = GridModel.getNetworkStaticParameters();
+        private final Map<String, NetworkTableExtractor.NetworkTable> tables = networkTables;
 
         @GET
         @Tag(name = "Grid")
@@ -712,7 +723,7 @@ public abstract class ApiServerCommon {
     class NetworkTypeOfHandler extends RouteHandler {
         @Override public String path() { return "/network/type-of"; }
 
-        private final Map<String, NetworkTableExtractor.NetworkTable> tables = GridModel.getNetworkStaticParameters();
+        private final Map<String, NetworkTableExtractor.NetworkTable> tables = networkTables;
 
         @GET
         @Tag(name = "Grid")
@@ -792,7 +803,7 @@ public abstract class ApiServerCommon {
     class NetworkComponentSchemaHandler extends RouteHandler {
         @Override public String path() { return "/network/component-types-schema"; }
 
-        private final Map<String, NetworkTableExtractor.NetworkTable> tables = GridModel.getNetworkStaticParameters();
+        private final Map<String, NetworkTableExtractor.NetworkTable> tables = networkTables;
 
         @GET
         @Tag(name = "Grid")
@@ -820,9 +831,11 @@ public abstract class ApiServerCommon {
                 return;
             }
 
-            respondjson(resp, 200, new ObjectMapper().writeValueAsString(
-                Map.of("columns", table.columns(), "ids", new ArrayList<>(table.ids()))
-            ));
+            respondjson(resp, 200, new ObjectMapper().writeValueAsString(Map.of(
+                "columns", table.columns(),
+                "ids", new ArrayList<>(table.ids()),
+                "dynamic_model", !GridModel.getNetworkStaticParameters().containsKey(type)
+            )));
         }
     }
 
@@ -830,7 +843,7 @@ public abstract class ApiServerCommon {
     class NetworkComponentRowsHandler extends RouteHandler {
         @Override public String path() { return "/network/component-types-rows"; }
 
-        private final Map<String, NetworkTableExtractor.NetworkTable> tables = GridModel.getNetworkStaticParameters();
+        private final Map<String, NetworkTableExtractor.NetworkTable> tables = networkTables;
 
         @POST
         @Tag(name = "Grid")
@@ -867,6 +880,63 @@ public abstract class ApiServerCommon {
                 if (row != null) result.put(id, row);
             }
 
+            respondjson(resp, 200, MAPPER.writeValueAsString(result));
+        }
+    }
+
+    // The .dyd files listed in the jobs file, no dynamic model when they cannot be read (e.g. a case without jobs file)
+    private static DynamicModels loadDynamicModels(ConfigCommon config) {
+        try {
+            List<java.nio.file.Path> dydFiles = new ArrayList<>();
+            for (String dydFile : DynamicModels.dydFiles(config.jobFilePath())) {
+                dydFiles.add(config.resolveReferencedFile("job_file", dydFile));
+            }
+            DynamicModels models = DynamicModels.load(dydFiles);
+            LOGGER.info("Dynamic models loaded from {}: {} libraries", dydFiles, models.libraries().size());
+            return models;
+        } catch (RuntimeException e) {
+            LOGGER.warn("No dynamic models: {}", e.getMessage());
+            return DynamicModels.load(List.of());
+        }
+    }
+
+    @Path("/network/dynamic-model-connections")
+    class DynamicModelConnectionsHandler extends RouteHandler {
+        @Override public String path() { return "/network/dynamic-model-connections"; }
+
+        @GET
+        @Tag(name = "Grid")
+        @Operation(summary = "List the elements connected to a dynamic model of the .dyd files",
+            description = "[{\"model\": ..., \"lib\": ..., \"static_id\": ..., \"type\": ...}], model NETWORK for a network element, "
+                        + "type the network component type of static_id (null if none)")
+        @Parameter(name = "id", in = ParameterIn.QUERY, required = true, description = "ID of the dynamic model")
+        @ApiResponse(responseCode = "200", description = "Connected elements")
+        @Override
+        public void handle(String target, HttpServletRequest req, HttpServletResponse resp) throws Exception {
+            addCorsHeaders(resp);
+            if (!"GET".equalsIgnoreCase(req.getMethod())) {
+                respondError(resp, 405, "Method Not Allowed");
+                return;
+            }
+            String id = req.getParameter("id");
+            if (id == null || id.isBlank()) {
+                respondError(resp, 400, "Missing 'id' parameter");
+                return;
+            }
+            Map<String, NetworkTableExtractor.NetworkTable> staticTables = GridModel.getNetworkStaticParameters();
+            List<Map<String, Object>> result = new ArrayList<>();
+            for (DynamicModels.Connection connection : dynamicModels.connections(id)) {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("model", connection.model());
+                item.put("lib", connection.lib());
+                item.put("static_id", connection.staticId());
+                item.put("type", connection.staticId() == null ? null : staticTables.entrySet().stream()
+                    .filter(e -> e.getValue().contains(connection.staticId()))
+                    .map(Map.Entry::getKey)
+                    .findFirst()
+                    .orElse(null));
+                result.add(item);
+            }
             respondjson(resp, 200, MAPPER.writeValueAsString(result));
         }
     }
