@@ -23,8 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from src.ServerState import ServerState
-from src.config import CLICKHOUSE_HOST, CLICKHOUSE_PORT, NATS_URL, STORAGE_TYPE, S3
-from src.context.filesystem_client import Filesystem_Client
+from src.config import CLICKHOUSE_HOST, CLICKHOUSE_PORT, NATS_URL
 from src.context.s3_client import S3_Client
 
 load_dotenv()
@@ -84,13 +83,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
     )
 
 
-context_client = None
-if STORAGE_TYPE == S3:
-    logger.info("Using S3 client")
-    context_client = S3_Client()
-else:
-    logger.info("Using filesystem client")
-    context_client = Filesystem_Client()
+context_client = S3_Client()
 
 
 
