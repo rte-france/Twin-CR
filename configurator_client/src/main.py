@@ -11,7 +11,6 @@ import datetime
 import json
 import logging
 from contextlib import asynccontextmanager
-import os
 import secrets
 from pathlib import Path
 
@@ -27,7 +26,6 @@ from src.config import CLICKHOUSE_HOST, CLICKHOUSE_PORT, NATS_URL
 from src.context.s3_client import S3_Client
 
 load_dotenv()
-WITH_LEGACY_DSL = os.getenv("WITH_LEGACY_DSL", "false").lower() in ("1", "true", "yes")
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -149,12 +147,6 @@ async def init(
                 "message": "Orchestrator init failed",
                 "orchestrator_reply": payload,
             },
-        )
-
-    # Init game master
-    if WITH_LEGACY_DSL:
-        await asyncio.to_thread(
-            context_client.init_game_master, config_path, context_id, scenario_id, simulation_id
         )
 
     state.status = "READY"
