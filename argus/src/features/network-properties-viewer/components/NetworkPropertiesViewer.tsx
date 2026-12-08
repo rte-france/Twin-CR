@@ -11,6 +11,7 @@ import {
   onMount, onCleanup, Show, type Component,
 } from "solid-js";
 import { ComponentTypeConfig, defaultComponentTypeConfig } from "../types";
+import { ValueType } from "@/services/mapping/types";
 import { createGrid, type GridApi, type ColDef, type GridOptions } from "ag-grid-community";
 import { AllCommunityModule, ModuleRegistry } from "ag-grid-community";
 import { DslCommand, editsToCommands } from "./dslUtils";
@@ -57,6 +58,14 @@ async function openConnectedElements(modelId: string) {
       params: { componentType: type, config: defaultComponentTypeConfig(), elementIds: [...new Set(ids)] },
     });
   }
+}
+
+function formatDynamicValue(value: unknown, valueType: ValueType | undefined): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value !== "number") return String(value);
+  if (valueType === "bool") return value !== 0 ? "✓" : "✗";
+  if (valueType === "int") return String(Math.round(value));
+  return value.toFixed(3);
 }
 
 function evaluateCustomColumn(expression: string, row: Record<string, unknown>): unknown {
@@ -130,7 +139,7 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
       },
     }));
 
-    const dynamicCols: ColDef[] = dynamicKinds().map(({ kind, side, source, field }) => ({
+    const dynamicCols: ColDef[] = dynamicKinds().map(({ kind, side, source, field, valueType }) => ({
       field,
       headerName: side ? `${kind} (${side})` : kind,
       editable: false,
@@ -138,6 +147,7 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
       resizable: true,
       filter: false,
       cellStyle: { fontFamily: "monospace" },
+      valueFormatter: (params: any) => formatDynamicValue(params.value, valueType),
       autoHeaderHeight: true,  // Header on two lines: the name, then the source badge
       headerComponent: class {
         private el: HTMLElement = document.createElement("div");

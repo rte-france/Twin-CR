@@ -6,6 +6,8 @@ This file is part of Twin-CR, a platform for real-time cyber-physical
 co-simulation of power systems.
 */
 
+import { ValueType } from "@/services/mapping/types";
+
 export interface CustomColumn {
   name: string;
   expression: string;  // JS expression using column names as variables
@@ -56,4 +58,5 @@ export interface DynamicKind {
   side: string | null;
   source: DynamicSource;
   field: string; // `__dynamic_mapping__${kind}` or `__dynamic_estim__${kind}`
+  valueType?: ValueType;  // When all the mapping entries of the kind agree on it
 }
