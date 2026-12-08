@@ -72,6 +72,7 @@ build
 
 zmq_test
 *.svg
+!argus/src/assets/*.svg
 
 callgrind.out.*
 *.out
