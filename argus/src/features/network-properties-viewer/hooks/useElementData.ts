@@ -25,7 +25,7 @@ export function useElementData(
   getVisibleIds?: () => string[], // optional — scopes telemetry to visible rows
 ) {
   const [mode] = useAppMode();
-  const { checkControllability, isControllable } = useControllability();
+  const { checkControllability, isControllable, controllability } = useControllability();
   const [mappingItems, setMappingItems] = createSignal<MappingItem[]>([]);
   const [estimItems, setEstimItems] = createSignal<EstimVariable[]>([]);
   const [isMappingLoading, setIsMappingLoading] = createSignal(false);
@@ -144,5 +144,6 @@ export function useElementData(
     mode, schema, allRows, isMappingLoading,
     dynamicKinds,
     isControllable,
+    controllability,  // To refresh the cell styles once it is known
   };
 }

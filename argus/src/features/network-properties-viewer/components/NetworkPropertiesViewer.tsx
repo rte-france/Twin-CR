@@ -10,7 +10,7 @@ import {
   createSignal, createEffect, createMemo,
   onMount, onCleanup, Show, type Component,
 } from "solid-js";
-import { ComponentTypeConfig, defaultComponentTypeConfig } from "../types";
+import { ComponentTypeConfig } from "../types";
 import { ValueType } from "@/services/mapping/types";
 import { createGrid, type GridApi, type ColDef, type GridOptions } from "ag-grid-community";
 import { AllCommunityModule, ModuleRegistry } from "ag-grid-community";
@@ -21,8 +21,10 @@ import { Mode } from "@/services/app-mode";
 import { agGridCustomTheme } from "@/styles/agGridCustomTheme";
 import { useElementData } from "../hooks/useElementData";
 import { usePendingEdits } from "../hooks/usePendingEdits";
-import { backendGet } from "@/services/backend";
-import { openInCentral } from "@/utils/openInCentral";
+import { SingleElementPopup } from "./SingleElementPopup";
+import {
+  CONNECTED_PREFIX, compareIds, fetchConnectedElements, fetchTypeOf, isTechnicalType, openElementsTable,
+} from "../dynamicModelLinks";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -32,33 +34,29 @@ interface NetworkPropertiesViewerProps {
   elementIds?: string[];
 }
 
-interface DynamicModelConnection {
-  model: string;
-  lib: string | null;
-  static_id: string | null;
-  type: string | null;  // Network component type of static_id
+const BADGE_CLASS = "px-1.5 py-0.5 rounded-[3px] text-[9px] font-bold uppercase tracking-wider";
+
+// Header on two lines: the column name, then a badge (e.g. SIMU for a simulated value, INPUT for a control)
+function badgeHeader(label: string, badge: () => { text: string; class: string }) {
+  return class {
+    private el: HTMLElement = document.createElement("div");
+    init() {
+      this.el.className = "flex flex-col items-start justify-center gap-0.5 py-1";
+      const labelEl = document.createElement("span");
+      labelEl.innerText = label;
+      const badgeEl = document.createElement("span");
+      const { text, class: badgeClass } = badge();
+      badgeEl.className = `${BADGE_CLASS} ${badgeClass}`;
+      badgeEl.innerText = text;
+      this.el.appendChild(labelEl);
+      this.el.appendChild(badgeEl);
+    }
+    getGui() { return this.el; }
+    destroy() {}
+  };
 }
 
-// Open a table per network component type of the elements connected to a dynamic model (e.g. the generators of the OmegaRef)
-async function openConnectedElements(modelId: string) {
-  const connections = await backendGet<DynamicModelConnection[]>(
-    `/network/dynamic-model-connections?id=${encodeURIComponent(modelId)}`,
-  );
-  const idsByType = new Map<string, string[]>();
-  for (const { static_id, type } of connections) {
-    if (static_id && type) idsByType.set(type, [...(idsByType.get(type) ?? []), static_id]);
-  }
-  // The largest group last, so that it is the active tab (e.g. the generators, rather than a pilot point busbar section)
-  const groups = [...idsByType].sort(([, a], [, b]) => a.length - b.length);
-  for (const [type, ids] of groups) {
-    openInCentral({
-      id: `network-properties-${modelId}-${type}`,
-      title: `${modelId} — ${type.replace(/_/g, " ")}s`,
-      elementTag: "network-properties-viewer",
-      params: { componentType: type, config: defaultComponentTypeConfig(), elementIds: [...new Set(ids)] },
-    });
-  }
-}
+const INPUT_BADGE = { text: "INPUT", class: "bg-amber-500/20 text-amber-500 border border-amber-500/30" };
 
 function formatDynamicValue(value: unknown, valueType: ValueType | undefined): string {
   if (value === null || value === undefined) return "";
@@ -86,6 +84,7 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
   const [showDslPopup, setShowDslPopup] = createSignal(false);
   const [pendingCommands, setPendingCommands] = createSignal<DslCommand[]>([]);
   const [visibleIds, setVisibleIds] = createSignal<string[]>([]);
+  const [popupElement, setPopupElement] = createSignal<{ type: string; id: string } | null>(null);
 
   const applyBatchUpdate = (updates: Record<string, Record<string, number | null>>) => {
     if (!gridApi) return;
@@ -100,7 +99,7 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
 
   const {
     mode, schema, allRows, isMappingLoading,
-    dynamicKinds, isControllable,
+    dynamicKinds, isControllable, controllability,
   } = useElementData(
     () => props.componentType,
     applyBatchUpdate,
@@ -123,21 +122,36 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
       ? new Set(props.config.visibleColumns)
       : null;
 
-    const baseCols: ColDef[] = s.columns.map((col) => ({
-      field: col,
-      headerName: col,
-      hide: visible ? !visible.has(col) && col !== "id" : false,
-      filter: true,
-      sortable: true,
-      resizable: true,
-      editable: (params: any) => isControllable(params.data?.id, col),
-      cellClass: (params: any) => {
-        const hasEdit = pendingEdits().some((e) => e.rowId === params.data?.id && e.column === col);
-        if (hasEdit) return "ag-cell-edited";
-        if (isControllable(params.data?.id, col)) return "ag-cell-editable-custom";
-        return "";
-      },
-    }));
+    const baseCols: ColDef[] = s.columns.map((col) => {
+      const linked = isLinkColumn(col);
+      const input = s.dynamic_model && col.startsWith("target_");
+      return {
+        field: col,
+        headerName: linked ? col.slice(CONNECTED_PREFIX.length) : col,
+        // The connections to technical models are hidden unless chosen in the column configuration
+        hide: visible ? !visible.has(col) && col !== "id" : linked && isTechnicalType(col.slice(CONNECTED_PREFIX.length)),
+        filter: true,
+        sortable: true,
+        resizable: true,
+        editable: (params: any) => isControllable(params.data?.id, col),
+        cellClass: (params: any) => {
+          const hasEdit = pendingEdits().some((e) => e.rowId === params.data?.id && e.column === col);
+          if (hasEdit) return "ag-cell-edited";
+          if (isControllable(params.data?.id, col)) return "ag-cell-editable-custom";
+          if (linked && params.value !== null && params.value !== undefined) return "ag-cell-link";
+          return "";
+        },
+        ...(linked ? {
+          headerTooltip: "Connected elements: double-click a cell to open them",
+          valueFormatter: (params: any) => params.value ?? "",  // An id, or a number of elements (no decimals)
+        } : {}),
+        ...(input ? {
+          headerTooltip: "Input of the dynamic model: double-click a cell to edit it",
+          autoHeaderHeight: true,
+          headerComponent: badgeHeader(col, () => INPUT_BADGE),
+        } : {}),
+      };
+    });
 
     const dynamicCols: ColDef[] = dynamicKinds().map(({ kind, side, source, field, valueType }) => ({
       field,
@@ -149,29 +163,10 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
       cellStyle: { fontFamily: "monospace" },
       valueFormatter: (params: any) => formatDynamicValue(params.value, valueType),
       autoHeaderHeight: true,  // Header on two lines: the name, then the source badge
-      headerComponent: class {
-        private el: HTMLElement = document.createElement("div");
-        init() {
-          this.el.className = "flex flex-col items-start justify-center gap-0.5 py-1";
-          const label = document.createElement("span");
-          label.innerText = side ? `${kind} (${side})` : kind;
-          const badge = document.createElement("span");
-          if (source === "estim") {
-            badge.className = "px-1.5 py-0.5 rounded-[3px] text-[9px] font-bold uppercase tracking-wider bg-purple-500/20 text-purple-400 border border-purple-500/30";
-            badge.innerText = "ESTIM";
-          } else if (mode() !== Mode.Scada) {
-            badge.className = "px-1.5 py-0.5 rounded-[3px] text-[9px] font-bold uppercase tracking-wider bg-green-500/20 text-green-400 border border-green-500/30";
-            badge.innerText = "SIMU";
-          } else {
-            badge.className = "px-1.5 py-0.5 rounded-[3px] text-[9px] font-bold uppercase tracking-wider bg-blue-500/20 text-blue-400 border border-blue-500/30";
-            badge.innerText = "TM/TS";
-          }
-          this.el.appendChild(label);
-          this.el.appendChild(badge);
-        }
-        getGui() { return this.el; }
-        destroy() {}
-      },
+      headerComponent: badgeHeader(side ? `${kind} (${side})` : kind, () =>
+        source === "estim" ? { text: "ESTIM", class: "bg-purple-500/20 text-purple-400 border border-purple-500/30" }
+        : mode() !== Mode.Scada ? { text: "SIMU", class: "bg-green-500/20 text-green-400 border border-green-500/30" }
+        : { text: "TM/TS", class: "bg-blue-500/20 text-blue-400 border border-blue-500/30" }),
     }));
 
     const customCols: ColDef[] = props.config.customColumns.map((cc) => ({
@@ -197,7 +192,7 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
     const rows = allRows();
     if (!s || !rows) return null;
 
-    return (props.elementIds ?? s.ids).filter((id) => id in rows).map((id) => {
+    return [...(props.elementIds ?? s.ids)].sort(compareIds).filter((id) => id in rows).map((id) => {
       const values = rows[id] ?? [];
       const row: Record<string, unknown> = {};
       s.columns.forEach((col, i) => { row[col] = values[i] ?? null; });
@@ -242,10 +237,11 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
         },
       },
       getRowId: (params) => params.data.id,
-      onRowDoubleClicked: (event) => {
-        if (schema()?.dynamic_model && event.data?.id) {
-          openConnectedElements(event.data.id).catch((e) => console.error(`Failed to open the elements connected to ${event.data.id}`, e));
-        }
+      onCellDoubleClicked: (event) => {
+        const column = event.colDef.field;
+        if (!column || !isLinkColumn(column) || !event.data?.id || event.value === null || event.value === undefined) return;
+        openLinkedElements(event.data.id, column, event.value)
+          .catch((e) => console.error(`Failed to open ${column} of ${event.data.id}`, e));
       },
       onCellValueChanged: (event) => {
         addEdit({
@@ -281,11 +277,32 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
     gridApi.setGridOption("rowData", data);
   });
 
-  // Refresh cell styles when edits change
+  // Refresh cell styles when edits change, or once the controllability is known (fetched after the rows may be rendered)
   createEffect(() => {
     pendingEdits();
+    controllability();
     if (gridApi) gridApi.refreshCells({ force: true });
   });
+
+  // The columns of the dynamic model tables whose cells open other elements: the connected ones, and the static element
+  function isLinkColumn(column: string) {
+    return !!schema()?.dynamic_model && (column.startsWith(CONNECTED_PREFIX) || column === "static_id");
+  }
+
+  // A single element in a popup, several in a table
+  async function openLinkedElements(modelId: string, column: string, value: unknown) {
+    if (column === "static_id") {
+      setPopupElement({ type: await fetchTypeOf(String(value)), id: String(value) });
+      return;
+    }
+    const type = column.slice(CONNECTED_PREFIX.length);
+    const ids = (await fetchConnectedElements(modelId)).filter((e) => e.type === type).map((e) => e.id);
+    if (ids.length === 1) {
+      setPopupElement({ type, id: ids[0] });
+    } else if (ids.length > 1) {
+      openElementsTable(type, ids, `${modelId} — ${type.replace(/_/g, " ")}`);
+    }
+  }
 
   // Fit the columns to their header and the rendered cells (default 200 px each), so that more columns fit on screen
   const autoSizeColumns = () => gridApi?.autoSizeAllColumns();
@@ -356,6 +373,17 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
         ref={containerRef}
         class="flex-1 w-full"
       />
+
+      <Show when={popupElement()}>
+        {(element) => (
+          <SingleElementPopup
+            open={true}
+            onClose={() => setPopupElement(null)}
+            componentType={element().type}
+            elementId={element().id}
+          />
+        )}
+      </Show>
 
       <Show when={showScadaPopup()}>
         <ScadaControlPopup

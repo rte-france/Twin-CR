@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Function;
 
 /**
@@ -34,18 +36,26 @@ import java.util.function.Function;
  */
 public final class DynamicModels {
     public static final String NETWORK = "NETWORK";
-    private static final int MAX_LISTED_NETWORK_IDS = 5;
+    public static final String CONNECTED_PREFIX = "connected_";
 
     public record Model(String id, String lib, String staticId) {}
 
     /** A connected element: a dynamic model (with its static id, if any), or a network element (model NETWORK) */
     public record Connection(String model, String lib, String staticId) {}
 
+    /** An element as shown in the tables: its id in the table of the given type (network component type or model library) */
+    public record Element(String type, String id) {}
+
+    /** A dynamic model related to a network element: its own model, or a model connected to it (e.g. the OmegaRef) */
+    public record RelatedModel(String model, String lib, boolean own) {}
+
     private record Neighbor(String model, String name) {}
 
     private final Map<String, Model> modelsById = new HashMap<>();
     private final Map<String, List<Model>> modelsByLib = new TreeMap<>();
     private final Map<String, Set<Neighbor>> neighbors = new HashMap<>();
+    private final Map<String, List<Model>> modelsByStaticId = new HashMap<>();
+    private final Map<String, Set<String>> modelsByNetworkName = new HashMap<>();  // Models connected to a network element
 
     private static XMLInputFactory xmlInputFactory() {
         XMLInputFactory factory = XMLInputFactory.newFactory();
@@ -96,12 +106,20 @@ public final class DynamicModels {
                                         reader.getAttributeValue(null, "staticId"));
                 modelsById.put(model.id(), model);
                 modelsByLib.computeIfAbsent(model.lib(), lib -> new ArrayList<>()).add(model);
+                if (model.staticId() != null) {
+                    modelsByStaticId.computeIfAbsent(model.staticId(), id -> new ArrayList<>()).add(model);
+                }
             }
             case "macroConnect", "connect" -> {
                 Neighbor side1 = new Neighbor(reader.getAttributeValue(null, "id1"), reader.getAttributeValue(null, "name1"));
                 Neighbor side2 = new Neighbor(reader.getAttributeValue(null, "id2"), reader.getAttributeValue(null, "name2"));
                 neighbors.computeIfAbsent(side1.model(), id -> new LinkedHashSet<>()).add(side2);
                 neighbors.computeIfAbsent(side2.model(), id -> new LinkedHashSet<>()).add(side1);
+                for (Neighbor[] pair : new Neighbor[][] {{side1, side2}, {side2, side1}}) {
+                    if (NETWORK.equals(pair[0].model()) && pair[0].name() != null) {
+                        modelsByNetworkName.computeIfAbsent(pair[0].name(), name -> new LinkedHashSet<>()).add(pair[1].model());
+                    }
+                }
             }
             default -> {}
         }
@@ -135,27 +153,73 @@ public final class DynamicModels {
     }
 
     /**
-     * One table per model library, in the format of the network tables: id, static_id, the number of connected
-     * elements with a static id, the connected network elements, and a target_<kind> column (no value) per control kind
+     * The elements connected to a model, as shown in the tables (the elements without a table are skipped): a static
+     * element in the table of its network component type (staticType, null if none), else a dynamic model in the table
+     * of its library
      */
-    public Map<String, NetworkTableExtractor.NetworkTable> tables(Function<String, Set<String>> controlKinds) {
+    public List<Element> connectedElements(String modelId, Function<String, String> staticType) {
+        Set<Element> elements = new LinkedHashSet<>();
+        for (Connection connection : connections(modelId)) {
+            String type = connection.staticId() == null ? null : staticType.apply(connection.staticId());
+            if (type != null) {
+                elements.add(new Element(type, connection.staticId()));
+            } else if (connection.lib() != null) {
+                elements.add(new Element(connection.lib(), connection.model()));
+            }
+        }
+        return new ArrayList<>(elements);
+    }
+
+    /**
+     * The dynamic models related to a network element: its own models (static id), then the models connected to them
+     * or to the element itself (e.g. its OmegaRef, or the regulator of which it is the pilot point)
+     */
+    public List<RelatedModel> relatedModels(String staticId) {
+        Map<String, RelatedModel> related = new LinkedHashMap<>();
+        List<Model> own = modelsByStaticId.getOrDefault(staticId, List.of());
+        own.forEach(model -> related.put(model.id(), new RelatedModel(model.id(), model.lib(), true)));
+        List<String> connected = new ArrayList<>(modelsByNetworkName.getOrDefault(staticId, Set.of()));
+        own.forEach(model -> neighbors.getOrDefault(model.id(), Set.of()).forEach(neighbor -> connected.add(neighbor.model())));
+        for (String modelId : connected) {
+            Model model = modelsById.get(modelId);
+            if (model != null) related.putIfAbsent(modelId, new RelatedModel(modelId, model.lib(), false));
+        }
+        return new ArrayList<>(related.values());
+    }
+
+    /**
+     * One table per model library, in the format of the network tables, sorted by id: id, static_id, a
+     * connected_<type> column per type of connected element (see connectedElements: its id if only one, else their
+     * number), and a target_<kind> column (no value) per control kind
+     */
+    public Map<String, NetworkTableExtractor.NetworkTable> tables(Function<String, Set<String>> controlKinds,
+                                                                 Function<String, String> staticType) {
         Map<String, NetworkTableExtractor.NetworkTable> tables = new LinkedHashMap<>();
         for (Map.Entry<String, List<Model>> entry : modelsByLib.entrySet()) {
+            List<Model> models = entry.getValue().stream().sorted(Comparator.comparing(Model::id)).toList();
+            Map<String, Map<String, List<String>>> connectedByModel = new HashMap<>();  // model -> type -> ids
+            Set<String> types = new TreeSet<>();
             Set<String> kinds = new LinkedHashSet<>();
-            entry.getValue().forEach(model -> kinds.addAll(controlKinds.apply(model.id())));
+            for (Model model : models) {
+                Map<String, List<String>> byType = new LinkedHashMap<>();
+                connectedElements(model.id(), staticType)
+                    .forEach(element -> byType.computeIfAbsent(element.type(), type -> new ArrayList<>()).add(element.id()));
+                connectedByModel.put(model.id(), byType);
+                types.addAll(byType.keySet());
+                kinds.addAll(controlKinds.apply(model.id()));
+            }
 
-            List<String> columns = new ArrayList<>(List.of("id", "static_id", "connected_elements", "network_elements"));
+            List<String> columns = new ArrayList<>(List.of("id", "static_id"));
+            types.forEach(type -> columns.add(CONNECTED_PREFIX + type));
             kinds.forEach(kind -> columns.add("target_" + kind));
 
             Map<String, Object[]> rows = new LinkedHashMap<>();
-            for (Model model : entry.getValue()) {
-                List<Connection> connections = connections(model.id());
-                List<String> networkIds = connections.stream().filter(c -> NETWORK.equals(c.model())).map(Connection::staticId).toList();
+            for (Model model : models) {
                 Object[] row = new Object[columns.size()];
                 row[0] = model.id();
                 row[1] = model.staticId();
-                row[2] = connections.stream().filter(c -> c.staticId() != null).count();
-                row[3] = networkIds.size() <= MAX_LISTED_NETWORK_IDS ? String.join(", ", networkIds) : networkIds.size() + " elements";
+                connectedByModel.get(model.id()).forEach((type, ids) ->
+                    row[columns.indexOf(CONNECTED_PREFIX + type)] = ids.size() == 1 ? ids.get(0) : ids.size());
                 rows.put(model.id(), row);
             }
             tables.put(entry.getKey(), new NetworkTableExtractor.NetworkTable(columns, rows));

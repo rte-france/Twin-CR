@@ -189,7 +189,8 @@ public abstract class ApiServerCommon {
         networkTables.putAll(GridModel.getNetworkStaticParameters());
         dynamicModels.tables(id -> controlSender.controlKinds(id).stream()
             .filter(kind -> controlSender.isControllable(id, kind))
-            .collect(Collectors.toCollection(java.util.LinkedHashSet::new))
+            .collect(Collectors.toCollection(java.util.LinkedHashSet::new)),
+            ApiServerCommon::staticTypeOf
         ).forEach(networkTables::putIfAbsent);
 
         Server server = new Server();
@@ -242,11 +243,13 @@ public abstract class ApiServerCommon {
         registry.add(new SynopticHandler());
         registry.add(new SubstationListHandler());
         registry.add(new NetworkComponentTypesHandler());
+        registry.add(new NetworkComponentTypeListHandler());
         registry.add(new NetworkTypeOfHandler());
         registry.add(new NetworkLocationHandler());
         registry.add(new NetworkComponentSchemaHandler());
         registry.add(new NetworkComponentRowsHandler());
         registry.add(new DynamicModelConnectionsHandler());
+        registry.add(new RelatedDynamicModelsHandler());
         registry.add(new SubHandler());
         registry.add(new SubDynawoConstraintsHandler());
         registry.add(new SubScadaCommandsHandler());
@@ -719,6 +722,31 @@ public abstract class ApiServerCommon {
         }
     }
 
+    @Path("/network/component-type-list")
+    class NetworkComponentTypeListHandler extends RouteHandler {
+        @Override public String path() { return "/network/component-type-list"; }
+
+        @GET
+        @Tag(name = "Grid")
+        @Operation(summary = "List available network component types, with their number of elements",
+            description = "[{\"type\": ..., \"size\": ..., \"dynamic_model\": ...}], dynamic_model true for a library of Dynawo dynamic models")
+        @ApiResponse(responseCode = "200", description = "Component types")
+        @Override
+        public void handle(String target, HttpServletRequest req, HttpServletResponse resp) throws Exception {
+            addCorsHeaders(resp);
+            if (!"GET".equalsIgnoreCase(req.getMethod())) {
+                respondError(resp, 405, "Method Not Allowed");
+                return;
+            }
+            List<Map<String, Object>> result = new ArrayList<>();
+            networkTables.forEach((type, table) -> result.add(Map.of(
+                "type", type,
+                "size", table.ids().size(),
+                "dynamic_model", !GridModel.getNetworkStaticParameters().containsKey(type))));
+            respondjson(resp, 200, MAPPER.writeValueAsString(result));
+        }
+    }
+
     @Path("/network/type-of")
     class NetworkTypeOfHandler extends RouteHandler {
         @Override public String path() { return "/network/type-of"; }
@@ -907,8 +935,8 @@ public abstract class ApiServerCommon {
         @GET
         @Tag(name = "Grid")
         @Operation(summary = "List the elements connected to a dynamic model of the .dyd files",
-            description = "[{\"model\": ..., \"lib\": ..., \"static_id\": ..., \"type\": ...}], model NETWORK for a network element, "
-                        + "type the network component type of static_id (null if none)")
+            description = "[{\"type\": ..., \"id\": ...}]: a network element (its static id, in the table of its component type), "
+                        + "or else a dynamic model (in the table of its library)")
         @Parameter(name = "id", in = ParameterIn.QUERY, required = true, description = "ID of the dynamic model")
         @ApiResponse(responseCode = "200", description = "Connected elements")
         @Override
@@ -923,22 +951,52 @@ public abstract class ApiServerCommon {
                 respondError(resp, 400, "Missing 'id' parameter");
                 return;
             }
-            Map<String, NetworkTableExtractor.NetworkTable> staticTables = GridModel.getNetworkStaticParameters();
             List<Map<String, Object>> result = new ArrayList<>();
-            for (DynamicModels.Connection connection : dynamicModels.connections(id)) {
-                Map<String, Object> item = new LinkedHashMap<>();
-                item.put("model", connection.model());
-                item.put("lib", connection.lib());
-                item.put("static_id", connection.staticId());
-                item.put("type", connection.staticId() == null ? null : staticTables.entrySet().stream()
-                    .filter(e -> e.getValue().contains(connection.staticId()))
-                    .map(Map.Entry::getKey)
-                    .findFirst()
-                    .orElse(null));
-                result.add(item);
+            for (DynamicModels.Element element : dynamicModels.connectedElements(id, ApiServerCommon::staticTypeOf)) {
+                result.add(Map.of("type", element.type(), "id", element.id()));
             }
             respondjson(resp, 200, MAPPER.writeValueAsString(result));
         }
+    }
+
+    @Path("/network/related-dynamic-models")
+    class RelatedDynamicModelsHandler extends RouteHandler {
+        @Override public String path() { return "/network/related-dynamic-models"; }
+
+        @GET
+        @Tag(name = "Grid")
+        @Operation(summary = "List the dynamic models of the .dyd files related to a network element",
+            description = "[{\"model\": ..., \"lib\": ..., \"own\": ...}]: its own models (own true), then the models connected to "
+                        + "them or to the element (e.g. its OmegaRef)")
+        @Parameter(name = "id", in = ParameterIn.QUERY, required = true, description = "Static id of the network element")
+        @ApiResponse(responseCode = "200", description = "Related dynamic models")
+        @Override
+        public void handle(String target, HttpServletRequest req, HttpServletResponse resp) throws Exception {
+            addCorsHeaders(resp);
+            if (!"GET".equalsIgnoreCase(req.getMethod())) {
+                respondError(resp, 405, "Method Not Allowed");
+                return;
+            }
+            String id = req.getParameter("id");
+            if (id == null || id.isBlank()) {
+                respondError(resp, 400, "Missing 'id' parameter");
+                return;
+            }
+            List<Map<String, Object>> result = new ArrayList<>();
+            for (DynamicModels.RelatedModel model : dynamicModels.relatedModels(id)) {
+                result.add(Map.of("model", model.model(), "lib", model.lib(), "own", model.own()));
+            }
+            respondjson(resp, 200, MAPPER.writeValueAsString(result));
+        }
+    }
+
+    // The network component type of a static id (first table containing it), null if none
+    private static String staticTypeOf(String staticId) {
+        return GridModel.getNetworkStaticParameters().entrySet().stream()
+            .filter(e -> e.getValue().contains(staticId))
+            .map(Map.Entry::getKey)
+            .findFirst()
+            .orElse(null);
     }
 
     @Path("/sub/{topic}")
