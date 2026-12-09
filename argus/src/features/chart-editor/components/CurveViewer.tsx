@@ -122,6 +122,8 @@ export const CurveViewer: Component<CurveViewerProps> = (props) => {
     const program = Effect.gen(function* () {
       const WINDOW_SIZE = 200;
       const HISTORY_BUFFER = 6 * 3600;
+      /** Duration of the history chunks older than the visible window. */
+      const HISTORY_CHUNK = 300;
 
       // Same API as GmClient and ScadaClient, through the Argus HTTP client.
       const scada = makeBackendClient((yield* ScadaClient).getUrl);
@@ -141,14 +143,28 @@ export const CurveViewer: Component<CurveViewerProps> = (props) => {
           );
         });
 
-      // Fetch historical data at startup
+      /**
+       * Fetches the history at startup, in chunks from the most recent to the oldest, so that the visible window is drawn before the whole buffer is loaded.
+       * Only the most recent chunk (exact as soon as displayed) and the oldest one (left edge of the buffer) ask for the values at their
+       * start (`initial_values`, a scan of the whole history before the chunk); in between, a value
+       * published on change before a chunk is given by the older chunk once it arrives.
+       */
       const fetchInitialHistory = (now: number) => Effect.gen(function* () {
         const fetchMinTime = Math.max(0, now - WINDOW_SIZE - HISTORY_BUFFER);
 
-        const fetchTasks: Effect.Effect<GmSseData[], never, never>[] = [
+        const chunks: { min: number; max: number; initialValues: boolean }[] = [];
+        for (
+          let max = now, min = Math.max(fetchMinTime, now - WINDOW_SIZE);
+          max > fetchMinTime;
+          max = min, min = Math.max(fetchMinTime, min - HISTORY_CHUNK)
+        ) {
+          chunks.push({ min, max, initialValues: chunks.length === 0 || min === fetchMinTime });
+        }
+
+        const fetchChunk = ({ min, max, initialValues }: (typeof chunks)[number]) => [
           ...topics.map((topic) =>
             client.get<(GmHistoryItem | ScadaHistoryItem)[]>(
-              `/history/${topic}?min=${fetchMinTime}&max=${now}`,
+              `/history/${topic}?min=${min}&max=${max}&initial_values=${initialValues}`,
             ).pipe(
               Effect.map((data) => data.map((item): GmSseData => ({
                 id: item.id,
@@ -160,7 +176,7 @@ export const CurveViewer: Component<CurveViewerProps> = (props) => {
           ),
           ...estimTopics.map((topic) =>
             scada.get<EstimItem[]>(
-              `/history-estim/${topic}?min=${fetchMinTime}&max=${now}`,
+              `/history-estim/${topic}?min=${min}&max=${max}`,
             ).pipe(
               Effect.map((data) => data.map(estimPoint)),
               Effect.catchAll(() => Effect.succeed([] as GmSseData[])),
@@ -168,11 +184,15 @@ export const CurveViewer: Component<CurveViewerProps> = (props) => {
           ),
         ];
 
-        yield* Effect.all(
-          fetchTasks.map((task) =>
-            task.pipe(Effect.tap((entries) => appendToHistory(entries, now))),
+        yield* Effect.forEach(
+          chunks,
+          (chunk) => Effect.all(
+            fetchChunk(chunk).map((task) =>
+              task.pipe(Effect.tap((entries) => appendToHistory(entries, now))),
+            ),
+            { concurrency: 5 },
           ),
-          { concurrency: 5 },
+          { discard: true },
         );
       });
 
