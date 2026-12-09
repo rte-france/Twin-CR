@@ -123,7 +123,7 @@ export const CurveViewer: Component<CurveViewerProps> = (props) => {
       const WINDOW_SIZE = 200;
       const HISTORY_BUFFER = 6 * 3600;
       /** Duration of the history chunks older than the visible window. */
-      const HISTORY_CHUNK = 300;
+      const HISTORY_CHUNK = 1800;
 
       // Same API as GmClient and ScadaClient, through the Argus HTTP client.
       const scada = makeBackendClient((yield* ScadaClient).getUrl);

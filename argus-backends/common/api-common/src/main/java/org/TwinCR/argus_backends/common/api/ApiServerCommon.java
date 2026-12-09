@@ -1128,8 +1128,7 @@ public abstract class ApiServerCommon {
 
             boolean initialValues = Boolean.parseBoolean(params.get("initial_values"));
 
-            String json = clickhouseClient.queryHistory(topic, min, max, initialValues);
-            respondjson(resp, 200, json);
+            respondjson(resp, 200, clickhouseClient.queryHistory(topic, min, max, initialValues));
         }
     }
 
@@ -1524,6 +1523,15 @@ public abstract class ApiServerCommon {
         resp.setContentType("application/json; charset=utf-8");
         resp.setContentLength(bytes.length);
         resp.getOutputStream().write(bytes);
+    }
+
+    /** Sends `body` as it is read (no buffering of the whole response), then closes it. */
+    protected static void respondjson(HttpServletResponse resp, int status, InputStream body) throws IOException {
+        try (body) {
+            resp.setStatus(status);
+            resp.setContentType("application/json; charset=utf-8");
+            body.transferTo(resp.getOutputStream());
+        }
     }
 
     protected static void respondXml(HttpServletResponse resp, int status, MemDataSource mds) throws IOException {
