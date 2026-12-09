@@ -20,34 +20,49 @@ from generation_dispatch import distribute_load_increase, read_generators
 MINIMUM_CHANGE_MW = 1e-3
 
 
-def get_load_names_and_generator_setpoints(iidm_file, iidm_url, percent):
-    """Names of the connected loads, and the new active power (MW) of each generator taking part in the load change,
-    from a file or fetched from the Game Master. The generators follow the loads as in the continuation power flow
-    (see generation_dispatch.py)."""
+def load_network(iidm_file, iidm_url):
+    """Network from a local file, or fetched from the Game Master if there is no file."""
     if iidm_file is not None:
-        network = ps.network.load(iidm_file)
-    else:
-        response = requests.get(iidm_url)
-        response.raise_for_status()
-        network = ps.network.load_from_string("network.iidm", response.text)
-    loads = network.get_loads(attributes=["connected", "p0"])
-    loads = loads[loads["connected"]]
-    generators = read_generators(network)
+        return ps.network.load(iidm_file)
+    response = requests.get(iidm_url)
+    response.raise_for_status()
+    return ps.network.load_from_string("network.iidm", response.text)
 
-    total_load_mw = loads["p0"].sum()
-    change_mw, unallocated_mw = distribute_load_increase(generators, percent / 100 * total_load_mw, total_load_mw)
+
+def get_connected_loads(network):
+    loads = network.get_loads(attributes=["connected", "p0"])
+    return loads[loads["connected"]]
+
+
+def get_generator_setpoints(generators, load_increase_mw, total_load_mw):
+    """New active power (MW) of each generator taking part in a load change (MW, negative for a decrease), the generators
+    following the loads as in the continuation power flow (see generation_dispatch.py). ``generators``: from ``read_generators``."""
+    change_mw, unallocated_mw = distribute_load_increase(generators, load_increase_mw, total_load_mw)
     if unallocated_mw > 1.0:  # MW, above rounding errors
         print(f"WARNING: the generators cannot cover {unallocated_mw:.0f} MW of the load change")
     changed = change_mw.abs() > MINIMUM_CHANGE_MW
-    return list(loads.index), (generators.loc[changed, "target_p"] + change_mw[changed]).to_dict()
+    return (generators.loc[changed, "target_p"] + change_mw[changed]).to_dict()
 
 
-def build_dsl_command(load_names, generator_setpoints_mw, percent, duration_seconds):
+def get_load_names_and_generator_setpoints(iidm_file, iidm_url, percent):
+    """Names of the connected loads, and the new active power (MW) of each generator taking part in the load change,
+    from a file or fetched from the Game Master."""
+    network = load_network(iidm_file, iidm_url)
+    loads = get_connected_loads(network)
+    total_load_mw = loads["p0"].sum()
+    return list(loads.index), get_generator_setpoints(read_generators(network), percent / 100 * total_load_mw, total_load_mw)
+
+
+def build_dsl_command(load_names, generator_setpoints_mw, percent, duration_seconds, percent_by_load=None):
     """One DSL line per load (percentage change, a negative percent decreases) and per generator (absolute setpoint,
-    which also works for a unit starting from standby)."""
-    action = "increase" if percent >= 0 else "decrease"
+    which also works for a unit starting from standby). ``percent_by_load``: the loads whose percentage differs from ``percent``."""
     ramp = f"after [0 seconds, {duration_seconds} seconds ] with law linear, " if duration_seconds > 0 else ""
-    load_lines = "".join(f"{ramp}{action} load \"{load}\" input \"P\" by {abs(percent)}%;\n" for load in load_names)
+    percent_by_load = percent_by_load or {}
+    load_lines = ""
+    for load in load_names:
+        load_percent = percent_by_load.get(load, percent)
+        action = "increase" if load_percent >= 0 else "decrease"
+        load_lines += f"{ramp}{action} load \"{load}\" input \"P\" by {round(abs(load_percent), 4)}%;\n"
     generator_lines = "".join(f"{ramp}set generator \"{generator}\" input \"P\" to {setpoint_mw:.4f};\n"
                               for generator, setpoint_mw in generator_setpoints_mw.items())
     return load_lines + generator_lines
@@ -60,8 +75,8 @@ def send_dsl_command(game_master_url, dsl_command):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Send a DSL command increasing (or decreasing if negative) all loads by a percentage, the generators following them (shared by headroom, see generation_dispatch.py).")
-    parser.add_argument("--percent", default=30, type=float, help="Percentage of change applied to every load, e.g. 10 or -5")
-    parser.add_argument("--duration", type=int, default=120, help="Seconds of the linear ramp (0 for an instant change)")
+    parser.add_argument("--percent", default=24, type=float, help="Percentage of change applied to every load, e.g. 10 or -5")
+    parser.add_argument("--duration", type=int, default=60, help="Seconds of the linear ramp (0 for an instant change)")
     parser.add_argument("--iidm-file", default=None, help="Local iidm file listing the loads (default: fetched from the Game Master)")
     parser.add_argument("--iidm-url", default="http://localhost:8083/iidm")
     parser.add_argument("--game-master-url", default=f"http://localhost:{os.getenv('DSL_SERVER_PORT', '8000')}")

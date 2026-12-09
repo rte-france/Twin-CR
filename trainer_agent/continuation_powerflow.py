@@ -128,7 +128,7 @@ def continuation_powerflow(net, plot=False):
         fig.tight_layout()
         plt.show()
 
-    return ss.CPF.max_lam, weak_bus
+    return ss.CPF.max_lam * MAX_LOAD_INCREASE_FRACTION, weak_bus
 
 
 if __name__ == "__main__":

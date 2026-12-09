@@ -318,7 +318,7 @@ class CpfRunner:
                 increased_load_ids = self._loads_near_branches(element_ids)
                 if increased_load_ids is None:
                     no_nearby_load = True
-                    return {"id": case_name, "kind": kind, "max_lambda": np.nan, "weak bus": None, "converged": False,
+                    return {"id": case_name, "kind": kind, "max_lambda": np.nan, "weak_bus": None, "converged": False,
                             "pf_converged": False, "no_nearby_load": True, **indices}
             self._discard_cached_factorizations()  # switching devices changes the Jacobian's sparsity pattern
             pf_converged = bool(self.system.PFlow.run())
@@ -346,7 +346,7 @@ class CpfRunner:
             converged, max_lambda, weak_bus = False, 0.0, None
         finally:
             self._restore_state()
-        return {"id": case_name, "kind": kind, "max_lambda": max_lambda, "weak bus": weak_bus, "converged": converged,
+        return {"id": case_name, "kind": kind, "max_lambda": max_lambda, "weak_bus": weak_bus, "converged": converged,
                 "pf_converged": pf_converged, "no_nearby_load": no_nearby_load, **indices}
 
 

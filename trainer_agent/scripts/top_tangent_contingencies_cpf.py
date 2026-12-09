@@ -17,25 +17,38 @@ Cases whose power flow diverges after the contingency have no index: they are al
 and do not take a place in the ranking. A converged power flow whose index could not be computed is ranked first, since
 nothing rules it out (as in voltage_index_recall.py).
 
+3. Worst case (optional, ``--send-to-game-master`` to send it, otherwise the DSL command is only printed): the case of
+   the smallest ``max_lambda`` is applied (branch opened, or fixed ``INCREASE_LOAD_PERCENT`` increase of the elements of
+   a group), then all the loads are increased by ``max_lambda`` * ``MAX_LOAD_INCREASE_FRACTION`` (times
+   ``--lambda-fraction``, as the nose itself has no power flow solution), the generators following as in the CPF. The
+   network is read from a file or from the Game Master (``--from-game-master``). Not available with
+   ``--nearby-loads-only``, where the CPF increases only some of the loads.
+
 Usage (from the repository root, ``COORDINATES_FILE`` is needed by the clusters, see clusters.py):
     python trainer_agent/scripts/top_tangent_contingencies_cpf.py network.iidm [--top-count 5] [--voltage-thresh 300] \
         [--n-jobs 10] [--nearby-loads-only] [--output-csv top_contingencies.csv]
+    python trainer_agent/scripts/top_tangent_contingencies_cpf.py --from-game-master --send-to-game-master
 """
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
-import pypowsybl as ps
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from cpf_contingency_finder import CpfContingencyFinder
+from cpf_contingency_finder import (BRANCH_KIND, GENERATOR_GROUP_KIND, INCREASE_LOAD_PERCENT, LOAD_GROUP_KIND,
+                                    CpfContingencyFinder)
+from generation_dispatch import MAX_LOAD_INCREASE_FRACTION, read_generators
+from scripts.increase_all_loads import (build_dsl_command, get_connected_loads, get_generator_setpoints, load_network,
+                                        send_dsl_command)
 from scripts.voltage_index_recall import criticality
 
 RANKING_INDEX = "tangent_voltage_norm"
-DISPLAYED_COLUMNS = ["kind", "screening_rank", RANKING_INDEX, "max_lambda", "converged", "weak bus"]
+DISPLAYED_COLUMNS = ["kind", "screening_rank", RANKING_INDEX, "max_lambda", "converged", "weak_bus"]
 
 
 def select_most_dangerous(screened_cases: pd.DataFrame, top_count: int) -> pd.DataFrame:
@@ -48,9 +61,56 @@ def select_most_dangerous(screened_cases: pd.DataFrame, top_count: int) -> pd.Da
     return ranked_cases[ranked_cases["screening_rank"] <= top_count].drop(columns="danger")
 
 
+def select_worst_case(cpf_results: pd.DataFrame) -> pd.Series:
+    """The case of the smallest ``max_lambda`` among those whose CPF converged (a CPF failure says nothing on the margin)."""
+    converged_cases = cpf_results[cpf_results["converged"]]
+    if converged_cases.empty:
+        raise SystemExit("no case with a converged CPF")
+    worst_case_id = converged_cases["max_lambda"].idxmin()
+    return cpf_results.loc[worst_case_id]
+
+
+def build_worst_case_dsl(network, worst_case: pd.Series, element_ids, load_increase_percent: float, duration_seconds: int) -> str:
+    """DSL command applying the case, then increasing all the loads by ``load_increase_percent`` with the generators
+    following. A load of a group case gets one single change (group increase and general increase compounded), and the
+    wind / solar generators of a group case are set to their increased power (they are not controllable, so the other
+    generators compensate it), so that no load or generator is changed by two lines of the command."""
+    loads = get_connected_loads(network)
+    generators = read_generators(network)
+    group_fraction = INCREASE_LOAD_PERCENT / 100.
+    load_factor = pd.Series(1 + load_increase_percent / 100., index=loads.index)
+    group_generator_setpoints = {}
+    group_added_generation_mw = 0.0
+    contingency_command = ""
+
+    if worst_case["kind"] == BRANCH_KIND:
+        contingency_command = f'open {worst_case["component_type"]} "{worst_case.name}";\n'
+    elif worst_case["kind"] == LOAD_GROUP_KIND:
+        load_factor[loads.index.intersection(element_ids)] *= 1 + group_fraction
+    elif worst_case["kind"] == GENERATOR_GROUP_KIND:
+        group = generators.loc[generators.index.intersection(element_ids)]
+        group = group[group["connected"]]
+        increased_p_mw = np.minimum(group["target_p"] * (1 + group_fraction), group["max_p"])
+        group_added_generation_mw = float((increased_p_mw - group["target_p"]).sum())
+        generators.loc[group.index, "target_p"] = increased_p_mw
+        group_generator_setpoints = increased_p_mw.to_dict()
+    else:
+        raise ValueError(f"cannot apply a case of kind {worst_case['kind']}")
+
+    total_load_mw = loads["p0"].sum()
+    load_increase_mw = (loads["p0"] * load_factor).sum() - total_load_mw - group_added_generation_mw
+    generator_setpoints_mw = {**get_generator_setpoints(generators, load_increase_mw, total_load_mw),
+                              **group_generator_setpoints}
+    percent_by_load = ((load_factor - 1) * 100).to_dict()
+    return contingency_command + build_dsl_command(list(loads.index), generator_setpoints_mw, load_increase_percent,
+                                                   duration_seconds, percent_by_load)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--network_path", help="iidm / xiidm file", default="temp copy.xiidm")
+    parser.add_argument("--from-game-master", action="store_true", help="read the network from the Game Master instead")
+    parser.add_argument("--iidm-url", default="http://localhost:8083/iidm")
     parser.add_argument("--top-count", type=int, default=5, help="cases per kind that go through the CPF")
     parser.add_argument("--voltage-thresh", type=float, default=300,
                         help="only the branches above this nominal voltage (kV) are contingencies, 0 for all")
@@ -59,10 +119,18 @@ def main() -> None:
                         help="a branch outage increases only the loads close to it, a group only its own elements "
                              "(default: all the loads increase)")
     parser.add_argument("--output-csv", default="top_tangent_contingencies_cpf.csv")
+    parser.add_argument("--lambda-fraction", type=float, default=1.0,
+                        help="fraction of the worst case's max_lambda by which the loads are increased")
+    parser.add_argument("--duration", type=int, default=60, help="seconds of the linear ramp of the load increase")
+    parser.add_argument("--send-to-game-master", action="store_true",
+                        help="send the worst case and the load increase as a DSL command (default: only print it)")
+    parser.add_argument("--game-master-url", default=f"http://localhost:{os.getenv('DSL_SERVER_PORT', '8000')}")
     arguments = parser.parse_args()
+    if arguments.send_to_game_master and arguments.nearby_loads_only:
+        parser.error("--send-to-game-master is not available with --nearby-loads-only")
 
     load_dotenv()
-    network = ps.network.load(arguments.network_path)
+    network = load_network(None if arguments.from_game_master else arguments.network_path, arguments.iidm_url)
     finder = CpfContingencyFinder(network, n_jobs=arguments.n_jobs,
                                   increase_nearby_loads_only=arguments.nearby_loads_only)
 
@@ -83,6 +151,19 @@ def main() -> None:
     pd.set_option("display.width", 200)
     print(cpf_results[DISPLAYED_COLUMNS].to_string())
     print(f"written to {arguments.output_csv}")
+
+    if arguments.nearby_loads_only:
+        return
+    worst_case = select_worst_case(cpf_results)
+    load_increase_percent = worst_case["max_lambda"] * MAX_LOAD_INCREASE_FRACTION * 100 * arguments.lambda_fraction
+    print(f"\nWorst case: {worst_case.name} ({worst_case['kind']}), max_lambda={worst_case['max_lambda']:.4f}: "
+          f"loads increased by {load_increase_percent:.2f}%, weak bus: {worst_case.weak_bus}")
+    dsl_command = build_worst_case_dsl(network, worst_case, case_by_id[worst_case.name][2], load_increase_percent,
+                                       arguments.duration)
+    print(dsl_command)
+    if arguments.send_to_game_master:
+        response = send_dsl_command(arguments.game_master_url, dsl_command)
+        print(response.status_code, response.text)
 
 
 if __name__ == "__main__":
