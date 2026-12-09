@@ -50,8 +50,8 @@ class ReleaseNotFoundError(LookupError):
 # --------------------------------------------------------------------------
 # Public API
 # --------------------------------------------------------------------------
-def get_or_retrieve(dynawo_release: str, s3) -> Path:
-    """Return the local path of a release, downloading it from S3 if needed.
+def get_or_retrieve(dynawo_release: str, s3) -> tuple[Path, Path]:
+    """Return the local paths of a release's ddb metadata and extra rules.
 
     Args:
         dynawo_release: release name, "dynawovX.Y.Z[-tag]" or
@@ -59,7 +59,7 @@ def get_or_retrieve(dynawo_release: str, s3) -> Path:
         s3: a boto3 S3 client, e.g. boto3.client("s3", endpoint_url=...).
 
     Returns:
-        Path to the cached file.
+        Paths to the cached ddb metadata and extra rules directories.
 
     Raises:
         InvalidReleaseError: dynawo_release does not follow the naming rule.
@@ -72,18 +72,20 @@ def get_or_retrieve(dynawo_release: str, s3) -> Path:
     cache_dir = Path(CACHE_DIR)
 
     target = cache_dir / SIMULATOR_KEY_PREFIX / scope / version / archive_name
-    ddb_folder = target.parent / "ddb"
+    metadata_folder = target.parent / "metadata"
+    ddb_folder = metadata_folder / "ddb"
+    extra_rules_folder = metadata_folder / "extra_rules"
 
-    if ddb_folder.is_dir():
+    if ddb_folder.is_dir() and extra_rules_folder.is_dir():
         log.debug("Cache hit: %s", target)
-        return ddb_folder
+        return ddb_folder, extra_rules_folder
 
     log.info("Cache miss, downloading s3://%s/%s", ARCHIVE_BUCKET, key)
     target.parent.mkdir(parents=True, exist_ok=True)
     _download(s3, key, target)
     log.info("Downloaded %s", target)
-    extract_next_to_zip(target, ddb_folder)
-    return ddb_folder
+    extract_next_to_zip(target, metadata_folder)
+    return ddb_folder, extra_rules_folder
 
 
 def parse_release(dynawo_release: str) -> tuple[str, str]:

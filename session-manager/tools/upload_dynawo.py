@@ -95,21 +95,32 @@ def move_metadata(extracted_dir: Path, metadata_dir: Path) -> int:
     if not ddb.is_dir():
         raise PublishError("'ddb' folder not found at root of extracted folder")
 
-    metadata_dir.mkdir()
+    metadata_dir.mkdir(parents=True, exist_ok=True)
+    metadata_ddb = metadata_dir / "ddb"
     count = 0
     for root, _dirs, files in os.walk(ddb):
         for name in files:
             if not name.endswith(METADATA_SUFFIXES):
                 continue
             src = Path(root) / name
-            dst = metadata_dir / src.relative_to(ddb)
+            dst = metadata_ddb / src.relative_to(ddb)
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(src), str(dst))
             count += 1
 
     if count == 0:
         raise PublishError("No .xml or .extvar files found in 'ddb'")
-    log.info("Moved %d metadata file(s) to '%s'", count, metadata_dir)
+    log.info("Moved %d metadata file(s) to '%s'", count, metadata_ddb)
+
+    extra_rules = extracted_dir / "extra_rules"
+    metadata_extra_rules = metadata_dir / "extra_rules"
+    if extra_rules.is_dir():
+        shutil.copytree(extra_rules, metadata_extra_rules)
+        log.info("'extra_rules' folder copied to '%s'", metadata_extra_rules)
+    else:
+        metadata_extra_rules.mkdir()
+        log.info("'extra_rules' folder not found at root of extracted folder. No file copied.")
+
     return count
 
 

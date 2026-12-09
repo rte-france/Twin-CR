@@ -65,5 +65,3 @@ SESSION_PUBLIC_URL = os.getenv("SESSION_PUBLIC_URL", "")
 SESSION_ROUTER_URL = os.getenv("SESSION_ROUTER_URL", "")
 
 KEYCLOAK_VERIFY_TLS = os.getenv("KEYCLOAK_VERIFY_TLS","TRUE").casefold() == "true"
-SIMULATORS_PATH = os.getenv("SIMULATORS_PATH", "/home/session-manager/simulators")
-EXTRA_RULES_PATH = os.getenv("EXTRA_RULES_PATH", "/home/session-manager/dynawo_rules")

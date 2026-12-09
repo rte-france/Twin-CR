@@ -21,8 +21,8 @@ from typing import Optional
 from urllib.parse import quote
 from uuid import uuid4
 
-import tomlkit
 import requests
+import tomlkit
 from botocore.exceptions import ClientError
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Depends, APIRouter, Request, Response, Query
@@ -30,12 +30,11 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import case, func
 from sqlmodel import select, Session
 
-from backend.config import KEYCLOAK_CLIENT_ID, UPDATE_SESSION_STATE_TIMEOUT, CONFIGURATOR_CLIENT_ENDPOINT, \
-    SIMULATORS_PATH, EXTRA_RULES_PATH, NO_AUTH
-from backend.db.constants import USERS_FOLDER_ID, ROOT_FOLDER_ID
+from backend.config import KEYCLOAK_CLIENT_ID, UPDATE_SESSION_STATE_TIMEOUT, CONFIGURATOR_CLIENT_ENDPOINT, NO_AUTH
+from backend.db.constants import ROOT_FOLDER_ID
 from backend.db.engine import create_db_and_tables, SessionDep, StorageDep, USERS_FOLDER_ID, SessionServiceDep, \
     CurrentUserDep, principal_handler, engine
-from backend.db.models import GameSession, GameSessionCreate, GameSessionPublic, GameSessionPrivate, User, TreeNode, \
+from backend.db.models import GameSession, GameSessionCreate, GameSessionPrivate, User, TreeNode, \
     NodeType, NewFolder, SessionState, Template, TemplateFileRole, TemplateFilePublic, TemplateDetails, \
     TemplateFolder, AccessKey, AccessKeyTyped, GameSessionOwn, SessionConnect, TemplateRenamedResponse, TreeNodeResponse
 from backend.db.s3_models import DynawoMetadataList, Scope
@@ -47,11 +46,6 @@ from backend.simulator.simulator_cache_handler import get_or_retrieve
 
 TEMPLATE_NAME_RE = re.compile(r"[A-Za-z0-9 ._-]{1,100}")
 
-# Configurator rules of the models only in RTE's build, merged over the default ones (mounted by the Twin-CR compose override)
-DYNAWO_EXTRA_RULES_DIRS = {
-    "public": None,
-    "rte": EXTRA_RULES_PATH,
-}
 load_dotenv()
 import main_configure # need env var
 from configurator.configurator import ROOT_CYBER_NODE_NAME
@@ -931,11 +925,12 @@ def create_template(
         # 1. avoid pypowsybl locking the GIL
         # 2. reclaim the lxml/pypowsybl memory on completion
         try:
+            ddb_dir, extra_rules_dir = get_or_retrieve(dynawo_version, storage.s3)
             with ProcessPoolExecutor(max_workers=1) as pool:
                 generated_dyd, mock_cyber_config, generated_asset_simulator_config, generated_alarms = pool.submit(
                     main_configure.main_from_jobs,
                     job_path,
-                    get_or_retrieve(dynawo_version, storage.s3),
+                    ddb_dir,
                     paths.get(TemplateFileRole.cyber_config),
                     paths.get(TemplateFileRole.mapping),
                     None,
@@ -944,7 +939,7 @@ def create_template(
                     period,
                     asset_simulator_config_file is None,
                     paths.get(TemplateFileRole.scada_iidm),
-                    DYNAWO_EXTRA_RULES_DIRS[dynawo_scope.lower()],
+                    extra_rules_dir,
                     paths.get(TemplateFileRole.extra_io),
                     alarms_file is None,
                     paths.get(TemplateFileRole.asset_simulator_config),
