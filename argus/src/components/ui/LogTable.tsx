@@ -18,6 +18,7 @@ import {
 import { FiArrowDown, FiChevronsDown } from "solid-icons/fi";
 import type { LogService, BaseEvent } from "@/utils/createLogService";
 import { agGridCustomTheme } from "@/styles/agGridCustomTheme";
+import { persistGridState } from "@/utils/persistGridState";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -28,6 +29,7 @@ export interface LogTableProps<T extends BaseEvent> {
   itemNamePlural?: string;
   emptyMessage?: string;
   searchPlaceholder?: string;
+  stateKey: string;  // Identifies the table, to keep its state (filters, sort, column sizes)
 }
 
 export function LogTable<T extends BaseEvent>(props: LogTableProps<T>) {
@@ -77,7 +79,7 @@ export function LogTable<T extends BaseEvent>(props: LogTableProps<T>) {
     props.service.loadHistory(0);
     props.service.start();
 
-    const gridOptions: GridOptions = {
+    const gridOptions: GridOptions = persistGridState(`log-table:${props.stateKey}`, {
       theme: agGridCustomTheme,
       columnDefs: props.columnDefs,
       rowData: [],
@@ -89,7 +91,7 @@ export function LogTable<T extends BaseEvent>(props: LogTableProps<T>) {
       overlayNoRowsTemplate: `<span class="opacity-70 text-[11px] font-bold uppercase tracking-wider font-sans">${emptyMsg()}</span>`,
       onBodyScroll: checkIsAtBottom,
       getRowId: (params) => String(params.data._id),
-    };
+    }, { exclude: ["scroll"] });  // The table auto-scrolls (to the last entries)
 
     const api = createGrid(gridContainerRef, gridOptions);
     setGridApi(api);

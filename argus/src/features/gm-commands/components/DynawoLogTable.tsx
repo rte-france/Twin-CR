@@ -52,6 +52,7 @@ export const GmCommandsTable: Component = () => {
   return (
     <LogTable
       service={GmCommandsService}
+      stateKey="gm-commands"
       columnDefs={columnDefs}
       itemNameSingular="GM command"
       itemNamePlural="GM commands"

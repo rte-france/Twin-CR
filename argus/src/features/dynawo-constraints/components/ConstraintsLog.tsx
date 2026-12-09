@@ -65,6 +65,7 @@ export const ConstraintsLog: Component = () => {
   return (
     <LogTable
       service={ConstraintsService}
+      stateKey="constraints"
       columnDefs={columnDefs}
       itemNameSingular="constraint"
       itemNamePlural="constraints"

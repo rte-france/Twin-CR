@@ -19,6 +19,7 @@ import { agGridCustomTheme } from "@/styles/agGridCustomTheme";
 import { alarmStore, isToClear, type Alarm, type AlarmEvent } from "../store";
 import { alarmColor, canLocate, formatAlarmTime, locate, parseTime, textMatcher } from "../display";
 import { alarmsMuted, setAlarmsMuted } from "../sound";
+import { persistGridState } from "@/utils/persistGridState";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -149,7 +150,7 @@ export function AlarmWindow(props: { variant: Variant }) {
   };
 
   onMount(() => {
-    const options: GridOptions<Row> = {
+    const options: GridOptions<Row> = persistGridState(`alarm-window:${props.variant}`, {
       theme: agGridCustomTheme,
       columnDefs: isAlarms() ? alarmColumns : eventColumns,
       rowData: [],
@@ -178,7 +179,7 @@ export function AlarmWindow(props: { variant: Variant }) {
       },
       onCellDoubleClicked: (e) => e.data && void locate(e.data),
       preventDefaultOnContextMenu: true,
-    };
+    }, { exclude: ["scroll"] });  // The table auto-scrolls (to the latest alarms)
     const gridApi = createGrid(gridContainer, options);
     setApi(gridApi);
     onCleanup(() => gridApi.destroy());
