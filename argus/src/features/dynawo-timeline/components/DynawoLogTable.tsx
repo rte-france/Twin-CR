@@ -50,6 +50,7 @@ const timelineColumns: ColDef[] = [
 export const DynawoLogTable = () => (
   <LogTable
     service={TimelineService}
+    stateKey="dynawo-timeline"
     columnDefs={timelineColumns}
     itemNameSingular="timeline"
     itemNamePlural="timelines"

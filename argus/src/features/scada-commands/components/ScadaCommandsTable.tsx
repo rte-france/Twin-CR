@@ -53,6 +53,7 @@ export const ScadaCommandsTable: Component = () => {
   return (
     <LogTable
       service={ScadaCommandsService}
+      stateKey="scada-commands"
       columnDefs={columnDefs}
       itemNameSingular="SCADA command"
       itemNamePlural="SCADA commands"
