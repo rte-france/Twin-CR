@@ -142,6 +142,9 @@ class Orchestrator {
 
         double getCurrentTime() const { return current_time_; }
 
+        /** True once a pause is requested: no new event is started, the event in progress (if any) still completes. */
+        bool isPaused() const { return paused_; }
+
         /**
          * True if called from the main simulation thread (the only thread emit() may be called from).
          */

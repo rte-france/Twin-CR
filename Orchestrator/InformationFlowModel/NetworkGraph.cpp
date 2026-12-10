@@ -27,7 +27,9 @@ co-simulation of power systems.
 #include <vector>
 
 
-NetworkGraph::NetworkGraph(std::filesystem::path cyber_config_path, const std::string& scada_location, std::optional<nlohmann::json> cycosim_config) {
+NetworkGraph::NetworkGraph(std::filesystem::path cyber_config_path, const std::string& scada_location, std::optional<nlohmann::json> cycosim_config, uint64_t seed):
+seed_(seed) {
+    spdlog::info("Information flow model: random streams derived from seed {}", seed_);
     auto config = nlohmann::json::parse(std::ifstream(cyber_config_path));
 
     if (!config.contains("links"))
@@ -369,6 +371,7 @@ void NetworkGraph::addCommunicationNodeToGraph(std::string node_name, std::strin
     if (graph_fast_node_accesser_.size() != node_graph_id) {
         throw std::runtime_error("Expected graaf node_id to be incremented one by one for each element");
     }
+    node->setSeed(seed_, node_name);
     graph_fast_node_accesser_.push_back(node);
     node_name_to_id_[node_name] = node_graph_id;
 }
@@ -381,6 +384,7 @@ void NetworkGraph::addCommunicationLinkToGraph(std::string source, std::string d
     link_names_.insert(link_name);
 
     auto link = std::make_shared<CommunicationLink>(source, destination, channel_type);
+    link->setSeed(seed_, link_name);
     graph_.add_edge(node_name_to_id_[source], node_name_to_id_[destination], link);
     graph_fast_link_accesser_.insert({{node_name_to_id_[source], node_name_to_id_[destination]}, link});
 }
