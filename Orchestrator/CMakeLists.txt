@@ -79,6 +79,18 @@ add_subdirectory(DynawoInterface)
 add_subdirectory(GameMasterInterface)
 add_subdirectory(HmiInterface)
 add_subdirectory(InformationFlowModel)
+# Delay/drop models of the information flow model: bundled into the executable and/or built as a plugin
+option(IFM_BUNDLE_MODELS "Link the ifm-models delay/drop functions into orchestrator_exec" ON)
+option(IFM_BUILD_PLUGIN "Build libifm_models.so, loadable through [information_flow_model] plugins" ON)
+if(IFM_BUILD_PLUGIN AND NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR APPLE))
+    # Linux: shared library + GNU ld --dynamic-list on the executable; macOS: bundle + -bundle_loader (ifm-models)
+    message(STATUS "IFM plugins are supported on Linux and macOS only: IFM_BUILD_PLUGIN forced OFF")
+    set(IFM_BUILD_PLUGIN OFF CACHE BOOL "Build libifm_models.so, loadable through [information_flow_model] plugins" FORCE)
+endif()
+add_subdirectory(ifm-models)
+if(ORCHESTRATOR_BUILD_TESTS)
+    add_subdirectory(ifm-models/tests)
+endif()
 add_subdirectory(Launcher)
 add_subdirectory(Logger)
 add_subdirectory(Orchestrator)
@@ -90,8 +102,8 @@ add_subdirectory(ScenarioHandler)
 # `make tests` builds and runs all the Orchestrator tests (not the tests of the dependencies)
 if(ORCHESTRATOR_BUILD_TESTS)
     add_custom_target(tests
-        COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure --label-regex "dsl|alarms"
-        DEPENDS dsl_test alarm_test
+        COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure --label-regex "dsl|alarms|ifm"
+        DEPENDS dsl_test alarm_test ${IFM_TEST_TARGETS}
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         COMMENT "Running the Orchestrator tests"
         VERBATIM
@@ -109,6 +121,14 @@ target_link_libraries(orchestrator_project PUBLIC
     launcher
     tomlplusplus::tomlplusplus
 )
+if(IFM_BUNDLE_MODELS)
+    target_link_libraries(orchestrator_project PRIVATE ifm_models_bundled)
+endif()
+# Export the registry and ser20 symbols so that IFM plugins (dlopen) share them with the executable (see the list file)
+if(IFM_BUILD_PLUGIN AND NOT APPLE)  # Mach-O executables export their global symbols by default
+    target_link_options(orchestrator_project PRIVATE "LINKER:--dynamic-list=${CMAKE_CURRENT_SOURCE_DIR}/ifm-plugin-exports.list")
+    set_property(TARGET orchestrator_project APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/ifm-plugin-exports.list)
+endif()
 target_compile_definitions(orchestrator_project PRIVATE MI_MALLOC_OVERRIDE=1)
 
 install (TARGETS orchestrator_project RUNTIME DESTINATION bin)
