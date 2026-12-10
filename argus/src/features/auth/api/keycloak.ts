@@ -81,20 +81,18 @@ export const loginWithKeycloak = async (config: AppConfig): Promise<void> => {
 
   const challenge = await generateCodeChallenge(verifier);
 
-  const isMac = navigator.userAgent.includes("Mac");
-  const isDev = import.meta.env.DEV;
-  const useOAuthServer = isMac && isDev;
-
+  // Loopback redirect (RFC 8252): used on every OS, dev and prod, so the
+  // browser always lands on a real, closable page instead of the opaque
+  // twincr:// custom-scheme handoff. twincr://login is only a fallback if
+  // the local server fails to start (e.g. port/firewall issue).
   let redirectUri = "twincr://login";
-  if (useOAuthServer) {
-    const devPort = config.oauthDevPort;
-    try {
-      await invoke<number>("start_oauth_server", { port: devPort });
-      redirectUri = `http://localhost:${devPort}`;
-      sessionStorage.setItem("oauth_redirect_uri", redirectUri);
-    } catch (e) {
-      console.warn("Failed to start local oauth server, falling back to twincr://login", e);
-    }
+  const devPort = config.oauthDevPort;
+  try {
+    await invoke<number>("start_oauth_server", { port: devPort });
+    redirectUri = `http://localhost:${devPort}`;
+    sessionStorage.setItem("oauth_redirect_uri", redirectUri);
+  } catch (e) {
+    console.warn("Failed to start local oauth server, falling back to twincr://login", e);
   }
 
   const params = new URLSearchParams({

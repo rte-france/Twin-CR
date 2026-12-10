@@ -12,12 +12,9 @@ use crate::config::manager::ConfigManager;
 use crate::http_client::utils::http_client::Client;
 
 use super::error::{Error, Result};
-#[cfg(all(target_os = "macos", debug_assertions))]
 use super::response::HTML_RESPONSE;
 
 const DEFAULT_DEV_OAUTH_PORT: u16 = 8005;
-#[cfg(not(all(target_os = "macos", debug_assertions)))]
-const PROD_REDIRECT_URI: &str = "twincr://login";
 
 fn resolve_dev_oauth_port() -> u16 {
     dotenvy::dotenv().ok();
@@ -28,19 +25,14 @@ fn resolve_dev_oauth_port() -> u16 {
         .unwrap_or(DEFAULT_DEV_OAUTH_PORT)
 }
 
+// Loopback redirect (RFC 8252): used in dev and prod, on every OS, so the
+// browser always lands on a real page we control and can auto-close. The
+// twincr:// scheme stays registered only as a fallback if the local server
+// can't bind (see keycloak.ts catch block).
 fn default_redirect_uri() -> String {
-    #[cfg(all(target_os = "macos", debug_assertions))]
-    {
-        format!("http://localhost:{}", resolve_dev_oauth_port())
-    }
-
-    #[cfg(not(all(target_os = "macos", debug_assertions)))]
-    {
-        PROD_REDIRECT_URI.to_string()
-    }
+    format!("http://localhost:{}", resolve_dev_oauth_port())
 }
 
-#[cfg(all(target_os = "macos", debug_assertions))]
 #[tauri::command]
 pub async fn start_oauth_server(
     app_handle: AppHandle,
@@ -83,12 +75,6 @@ pub async fn start_oauth_server(
             other => return other.map_err(|e| e.to_string()),
         }
     }
-}
-
-#[cfg(not(all(target_os = "macos", debug_assertions)))]
-#[tauri::command]
-pub async fn start_oauth_server(_port: Option<u16>) -> std::result::Result<u16, String> {
-    Ok(0)
 }
 
 fn get_auth_client(app_handle: &AppHandle, url: &str) -> Result<reqwest::Client> {
