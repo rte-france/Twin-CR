@@ -595,7 +595,7 @@ with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as output:
     fi
 
     if run "upload Dynawo release $release to Garage" \
-        bash -c 'cd "$1" && uv run tools/upload_dynawo.py "$2"' _ "$CORE_DIR/session-manager" "$archive_path"; then
+        bash -c 'cd "$1" && uv run python -m tools.upload_dynawo "$2"' _ "$CORE_DIR/session-manager" "$archive_path"; then
         info "Uploaded Dynawo release $release to Garage"
         status=0
     else
