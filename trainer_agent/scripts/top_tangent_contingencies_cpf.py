@@ -77,16 +77,31 @@ def build_worst_case_dsl(network, worst_case: pd.Series, element_ids, load_incre
     generators compensate it), so that no load or generator is changed by two lines of the command."""
     loads = get_connected_loads(network)
     generators = read_generators(network)
+    # The CPF only models the loads of the main synchronous component (the others, e.g. HVDC links, are not in ANDES):
+    # the generators follow these alone, so that the DSL dispatch is the CPF one.
+    bus_component = network.get_buses(attributes=["synchronous_component"])["synchronous_component"]
+    load_bus_ids = network.get_loads(attributes=["bus_id"])["bus_id"].reindex(loads.index)
+    dispatched_p0_mw = loads["p0"].where(load_bus_ids.map(bus_component) == 0, 0.0)
     group_fraction = INCREASE_LOAD_PERCENT / 100.
     load_factor = pd.Series(1 + load_increase_percent / 100., index=loads.index)
     group_generator_setpoints = {}
     group_added_generation_mw = 0.0
+    group_load_increase_mw = 0.0
     contingency_command = ""
 
     if worst_case["kind"] == BRANCH_KIND:
         contingency_command = f'open {worst_case["component_type"]} "{worst_case.name}";\n'
     elif worst_case["kind"] == LOAD_GROUP_KIND:
-        load_factor[loads.index.intersection(element_ids)] *= 1 + group_fraction
+        group_load_ids = loads.index.intersection(element_ids)
+        load_factor[group_load_ids] *= 1 + group_fraction
+        # Same two steps as CpfRunner._increase_loads then dispatch_targets: the generators first follow the group
+        # increase (total load = base load), then the general increase from the resulting state (total load = base load
+        # + group increase). A single dispatch would cap the aggregated generators differently.
+        group_increase_mw = dispatched_p0_mw[group_load_ids].sum() * group_fraction
+        group_step_setpoints = get_generator_setpoints(generators, group_increase_mw, dispatched_p0_mw.sum())
+        generators.loc[list(group_step_setpoints), "target_p"] = list(group_step_setpoints.values())
+        group_generator_setpoints = group_step_setpoints
+        group_load_increase_mw = group_increase_mw
     elif worst_case["kind"] == GENERATOR_GROUP_KIND:
         group = generators.loc[generators.index.intersection(element_ids)]
         group = group[group["connected"]]
@@ -97,10 +112,14 @@ def build_worst_case_dsl(network, worst_case: pd.Series, element_ids, load_incre
     else:
         raise ValueError(f"cannot apply a case of kind {worst_case['kind']}")
 
-    total_load_mw = loads["p0"].sum()
-    load_increase_mw = (loads["p0"] * load_factor).sum() - total_load_mw - group_added_generation_mw
-    generator_setpoints_mw = {**get_generator_setpoints(generators, load_increase_mw, total_load_mw),
-                              **group_generator_setpoints}
+    base_load_mw = dispatched_p0_mw.sum()
+    total_load_mw = base_load_mw + group_load_increase_mw  # load the generators have already followed
+    load_increase_mw = (dispatched_p0_mw * load_factor).sum() - total_load_mw - group_added_generation_mw
+    dispatch_setpoints_mw = get_generator_setpoints(generators, load_increase_mw, total_load_mw)
+    if worst_case["kind"] == LOAD_GROUP_KIND:  # the second step starts from the first one: it wins
+        generator_setpoints_mw = {**group_generator_setpoints, **dispatch_setpoints_mw}
+    else:  # wind / solar of a generator group are fixed
+        generator_setpoints_mw = {**dispatch_setpoints_mw, **group_generator_setpoints}
     percent_by_load = ((load_factor - 1) * 100).to_dict()
     return contingency_command + build_dsl_command(list(loads.index), generator_setpoints_mw, load_increase_percent,
                                                    duration_seconds, percent_by_load)

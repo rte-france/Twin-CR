@@ -62,7 +62,9 @@ def build_dsl_command(load_names, generator_setpoints_mw, percent, duration_seco
     for load in load_names:
         load_percent = percent_by_load.get(load, percent)
         action = "increase" if load_percent >= 0 else "decrease"
-        load_lines += f"{ramp}{action} load \"{load}\" input \"P\" by {round(abs(load_percent), 4)}%;\n"
+        # P and Q are separate inputs: the CPF scales both (constant power factor), so Q must follow P
+        for channel in ("P", "Q"):
+            load_lines += f"{ramp}{action} load \"{load}\" input \"{channel}\" by {round(abs(load_percent), 4)}%;\n"
     generator_lines = "".join(f"{ramp}set generator \"{generator}\" input \"P\" to {setpoint_mw:.4f};\n"
                               for generator, setpoint_mw in generator_setpoints_mw.items())
     return load_lines + generator_lines

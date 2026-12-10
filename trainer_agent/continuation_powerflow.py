@@ -133,5 +133,5 @@ def continuation_powerflow(net, plot=False):
 
 if __name__ == "__main__":
     net = ps.network.load("temp copy.xiidm")
-    print(continuation_powerflow(net, True))
-    
+    max_lam, weak_bus = continuation_powerflow(net, False)
+    print(max_lam, weak_bus)
