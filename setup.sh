@@ -39,7 +39,8 @@ Steps (in order): $ALL_STEPS
   garage        generate the Garage S3 credentials (configurator_server/init_garage.sh) if needed
   env           create/update .env from .env-example (and the service .env files, if they exist)
   dynawo        check simulators.zip (download the public one if missing) and the Dynawo version of its
-                extraction in simulators/, then upload it to Garage if that release is missing
+                extraction in simulators/
+  dynawo_s3     upload versioned dynawo*.zip releases (format: dynawo(RTE)?vX.Y.Z(-(.*))?.zip) or prompt for a version number, to Garage if that release is missing
   private       (--rte) check the private argus-backends files
   build         docker compose --profile hmi build (+ --profile argus with --argus)
   argus         Linux + --argus: build the Argus AppImage, otherwise install the native (pnpm) dependencies
@@ -509,20 +510,42 @@ step_dynawo_fs() {
     if $RTE; then check_build simulators/dynawo-rte "$build_rte"; fi
 }
 
-# Upload dynawo from github in s3
+# Upload a Dynawo release to Garage
 step_dynawo_s3() {
-    local release simulator_dir versions_file release_exists status
+    local simulator_dir release_prefix versions_file available_versions
+    local release release_path release_exists archive_dir archive_path status candidate source_path source_kind
     local key_id secret
+    local -a release_archives=()
 
     if $RTE; then
-        release="dynawoRTEv$DYNAWO_VERSION"
+        release_prefix=dynawoRTEv
         simulator_dir=simulators/dynawo-rte
     else
-        release="dynawov$DYNAWO_VERSION"
+        release_prefix=dynawov
         simulator_dir=simulators/dynawo
     fi
 
-    step "Checking Dynawo release $release in Garage"
+    for candidate in dynawo*.zip; do
+        [ -f "$candidate" ] || continue
+        if [[ "$candidate" =~ ^dynawo(RTE)?v[0-9]+\.[0-9]+\.[0-9]+(-.*)?\.zip$ ]]; then
+            release_archives+=("$candidate")
+        fi
+    done
+
+    if [ ${#release_archives[@]} -eq 0 ]; then
+        if [ -d "$simulator_dir" ] && find "$simulator_dir" -type f -print -quit | grep -q .; then
+            source_path=$simulator_dir
+            source_kind=directory
+        elif [ -f simulators.zip ]; then
+            source_path=simulators.zip
+            source_kind=archive
+        else
+            err "No Dynawo release archive, non-empty $simulator_dir directory, or simulators.zip found"
+            return 1
+        fi
+    fi
+
+    step "Checking Dynawo releases in Garage"
     key_id=$(env_get .env AWS_ACCESS_KEY_ID)
     secret=$(env_get .env AWS_SECRET_ACCESS_KEY)
     if [ -z "$key_id" ] || [ -z "$secret" ]; then
@@ -558,53 +581,112 @@ with open(sys.argv[1], encoding="utf-8") as versions_file:
     versions = json.load(versions_file)
 if not isinstance(versions, list):
     raise ValueError("Expected a JSON list of Dynawo versions")
-print(any(isinstance(item, dict) and item.get("release") == sys.argv[2] for item in versions))
-' "$versions_file" "$release" 2>> "$LOG_FILE"); then
+print("\n".join(sorted(item["release"] for item in versions
+                       if isinstance(item, dict) and isinstance(item.get("release"), str))))
+' "$versions_file" 2>> "$LOG_FILE"); then
         err "Could not parse Dynawo versions returned by Garage; see $LOG_FILE"
         rm -f "$versions_file"
         garage_restore
         return 1
     fi
+    available_versions=$release_exists
     rm -f "$versions_file"
 
-    if [ "$release_exists" = True ]; then
-        info "Dynawo release $release already exists in Garage; upload skipped"
-        garage_restore
-        return 0
+    if [ ${#release_archives[@]} -eq 0 ]; then
+        if [ -n "$available_versions" ]; then
+            printf 'Versions Dynawo disponibles dans Garage :\n%s\n' "$available_versions"
+        else
+            echo "Aucune version Dynawo disponible dans Garage."
+        fi
+        if [ ! -t 0 ]; then
+            err "A terminal is required to choose the Dynawo version to assign"
+            garage_restore
+            return 1
+        fi
+        while true; do
+            read -r -p "Version à assigner (X.Y.Z) : " release || {
+                err "Could not read the Dynawo version"
+                garage_restore
+                return 1
+            }
+            if [[ "$release" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                release="$release_prefix$release"
+                break
+            fi
+            warn "Invalid version; enter a version in X.Y.Z format"
+        done
+        release_archives=("generated")
     fi
 
-    local archive_dir archive_path
-    archive_dir=$(mktemp -d) || {
-        err "Could not create a temporary directory for the Dynawo upload"
-        garage_restore
-        return 1
-    }
-    archive_path="$archive_dir/$release.zip"
-    if ! run "create $release.zip from $simulator_dir" "$PYTHON" -c '
+    status=0
+    for candidate in "${release_archives[@]}"; do
+        if [ "$candidate" = generated ]; then
+            release_path="$release"
+        else
+            release_path=${candidate%.zip}
+        fi
+        if printf '%s\n' "$available_versions" | grep -Fx -- "$release_path" > /dev/null; then
+            info "Dynawo release $release_path already exists in Garage; upload skipped"
+            continue
+        fi
+
+        archive_dir=$(mktemp -d) || {
+            err "Could not create a temporary directory for the Dynawo upload"
+            status=1
+            break
+        }
+        archive_path="$archive_dir/$release_path.zip"
+        if [ "$candidate" = generated ]; then
+            if ! run "create $release_path.zip from $source_path" "$PYTHON" -c '
 import sys, zipfile
-from pathlib import Path
-source, archive = map(Path, sys.argv[1:])
-with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as output:
-    for path in sorted(source.rglob("*")):
-        if path.is_file():
-            output.write(path, path.relative_to(source))
-' "$simulator_dir" "$archive_path"; then
-        rm -rf "$archive_dir"
-        garage_restore
-        return 1
-    fi
+from pathlib import Path, PurePosixPath
 
-    if run "upload Dynawo release $release to Garage" \
-        bash -c 'cd "$1" && uv run python -m tools.upload_dynawo "$2"' _ "$CORE_DIR/session-manager" "$archive_path"; then
-        info "Uploaded Dynawo release $release to Garage"
-        status=0
-    else
-        status=1
-    fi
-    rm -rf "$archive_dir"
+source, subdir, archive, kind = sys.argv[1:]
+prefix = PurePosixPath(subdir)
+with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as output:
+    if kind == "archive":
+        with zipfile.ZipFile(source) as source_zip:
+            members = [item for item in source_zip.infolist()
+                       if not item.is_dir()
+                       and PurePosixPath(item.filename).parts[:len(prefix.parts)] == prefix.parts]
+            for item in members:
+                relative = PurePosixPath(item.filename).relative_to(prefix)
+                if relative.parts and all(part not in ("", ".", "..") for part in relative.parts):
+                    output.writestr(str(relative), source_zip.read(item))
+    else:
+        root = Path(source)
+        for path in sorted(root.rglob("*")):
+            if path.is_file():
+                output.write(path, path.relative_to(root))
+with zipfile.ZipFile(archive) as result:
+    if not result.namelist():
+        raise ValueError(f"No files found for {subdir} in {source}")
+' "$source_path" "$simulator_dir" "$archive_path" "$source_kind"; then
+                rm -rf "$archive_dir"
+                status=1
+                break
+            fi
+        else
+            if ! cp "$candidate" "$archive_path"; then
+                err "Could not stage $candidate for upload"
+                rm -rf "$archive_dir"
+                status=1
+                break
+            fi
+        fi
+
+        if run "upload Dynawo release $release_path to Garage" \
+            bash -c 'cd "$1" && uv run python -m tools.upload_dynawo "$2"' _ "$CORE_DIR/session-manager" "$archive_path"; then
+            info "Uploaded Dynawo release $release_path to Garage"
+        else
+            status=1
+        fi
+        rm -rf "$archive_dir"
+        [ "$status" -eq 0 ] || break
+    done
+
     garage_restore || status=1
     return "$status"
-
 }
 
 # ---------------------------------------------------------------- private
