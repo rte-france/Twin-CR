@@ -6,7 +6,6 @@ This file is part of Twin-CR, a platform for real-time cyber-physical
 co-simulation of power systems.
 */
 
-use crate::config::app_config::load_config;
 use tauri::Manager;
 
 mod auth;
@@ -29,8 +28,6 @@ const SIDECARS: [&str; 0] = [];
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let config = load_config();
-
     let mut builder = tauri::Builder::default();
 
     #[cfg(desktop)]
@@ -79,11 +76,18 @@ pub fn run() {
 
             let handle = app.handle().clone();
 
-            tauri::async_runtime::block_on(async {
-                let config = config::manager::ConfigManager::new(handle.clone())
-                    .expect("Failed to initialize Config Manager");
-                config.load();
-                handle.manage(config);
+            // Sync mounting
+            let config = config::manager::ConfigManager::new(handle.clone())
+                .expect("Failed to initialize Config Manager");
+            config.load();
+            handle.manage(config);
+
+            let http_manager = http::manager::HttpManager::with_resolver(None);
+            handle.manage(http_manager.clone());
+
+            // Async mounting
+            tauri::async_runtime::spawn(async move {
+                http::manager::HttpManager::start_proxy_watcher(http_manager, handle.clone());
 
                 let db_manager = database::manager::DbManager::new(handle.clone())
                     .await
@@ -94,15 +98,6 @@ pub fn run() {
                 let _ = window_manager.register_main_window("main").await;
                 handle.manage(window_manager);
 
-                let http_manager = http::manager::HttpManager::with_resolver(None);
-                http::manager::HttpManager::start_proxy_watcher(
-                    http_manager.clone(),
-                    handle.clone(),
-                );
-                handle.manage(http_manager.clone());
-            });
-
-            tauri::async_runtime::spawn(async move {
                 if let Ok(sidecars) = sidecars::state::SidecarsState::new(&handle, &SIDECARS).await
                 {
                     handle.manage(sidecars);
@@ -119,7 +114,6 @@ pub fn run() {
 
             Ok(())
         })
-        .manage(config)
         .invoke_handler(tauri::generate_handler![
             // auth
             auth::commands::exchange_code,
@@ -129,7 +123,8 @@ pub fn run() {
             sidecars::commands::start_sidecar,
             sidecars::commands::shutdown_sidecar,
             // config
-            config::commands::get_config,
+            config::commands::get_settings,
+            config::commands::patch_settings,
             // herge
             herge::commands::set_herge_url,
             herge::commands::fetch_request,

@@ -43,7 +43,7 @@ export const SETTINGS: SettingSectionDefinition[] = [
         label: "Keycloak Url",
         description: "Url of Keycloak server",
         type: "string",
-        defaultValue: "https://localhost:8443",
+        defaultValue: "https://twincr.localhost/keycloak",
       },
       {
         key: "keycloak_realm",

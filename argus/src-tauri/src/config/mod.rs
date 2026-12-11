@@ -6,12 +6,8 @@ This file is part of Twin-CR, a platform for real-time cyber-physical
 co-simulation of power systems.
 */
 
-pub mod app_config;
+mod settings;
+
 pub mod commands;
 pub mod error;
 pub mod manager;
-
-pub use vault::types::Vault;
-
-mod settings;
-mod vault;
