@@ -59,7 +59,7 @@ export const getConfigSync = (): AppConfig => {
   const savedKeycloakUrl = sessionStorage.getItem("oauth_keycloak_url");
 
   return {
-    environment: getArgusConfig().environment || (import.meta.env.DEV ? "development" : "production"),
+    environment: getArgusConfig().environment,
     logLevel: "Debug",
     apiUrl: getArgusConfig().api_url,
     apiToken: Redacted.make(getArgusConfig().api_token),
