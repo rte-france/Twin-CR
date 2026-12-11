@@ -19,7 +19,6 @@ It contains URLs for keycloak, session_manager and lobby :
   "keycloak_client_id": "session-manager-client",
   "session_manager_url": "http://localhost:8090",
   "lobby_url": "http://localhost:8080",
-  "environment": "development",
   "api_url": "http://localhost:3000",
   "api_token": "",
   "oauth_dev_port": 8005
