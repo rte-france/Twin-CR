@@ -15,6 +15,9 @@ import nats.aio.msg
 activated = False
 armed = False
 t_armed = 999999
+# Simulation-time delay between the activation and the blocking of the tap changers. Scheduling the
+# blocking at a fixed simulation time makes it independent of the NATS delivery delay (reproducible runs)
+BLOCKING_DELAY = 1.0
 
 async def run():
     nc = NATS()
@@ -62,6 +65,8 @@ async def run():
             "NETWORK_Tr72-4072_TAP_CHANGER_locked_value"
         ]:
             msg = {"id": tap_changer, "value": 1}
+            if t >= 0:
+                msg["t_start"] = t + BLOCKING_DELAY
             await nc.publish("HMIControl.tcp_blocker", json.dumps(msg).encode())
         activated = True
 
