@@ -7,6 +7,8 @@ co-simulation of power systems.
 */
 
 #include "HmiInterface.h"
+
+#include <algorithm>
 #include "Credentials.h"
 #include "Information.h"
 #include "NatsHelper.h"
@@ -138,12 +140,12 @@ void HMIInterface::handleControl(const nlohmann::json::basic_json::value_type& j
     const std::string& destination = signalisation_data.destination;
     const auto& routing = signalisation_data.route;
     std::string topic = "HMI";
-    double current_time = Orchestrator::get().getCurrentTime();
+    double t_start = std::max(j.value("t_start", 0.0), Orchestrator::get().getCurrentTime());
 
-    spdlog::debug("HMI interface creating control signal: {} : {}", id, value);
+    spdlog::debug("HMI interface creating control signal: {} : {} at {}", id, value, t_start);
     // Direct event emission is not thread-safe, so we go through the main event queue with emit<X>Later instead
     Orchestrator::get().emitLater(
-        ControlSent(id, value, current_time, destination, routing, topic, tase2_data),
-        current_time
+        ControlSent(id, value, t_start, destination, routing, topic, tase2_data),
+        t_start
     );
 }

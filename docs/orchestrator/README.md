@@ -796,7 +796,7 @@ Or with an addendum, if a "tase2" field is given the scada_outputs.json file:
 The orchestrator also listen to the following topics:
 
 - GameMasterControl.>: to send controls from the GameMaster. Can either be in the form ```[{"key": value}, ...]```, or formatted as a [scenario json](#43-scenario-file). The suffix is used to define the source of the command, i.e. a trainer could publish on GameMasterControl.Trainer
-- HMIControl.>: to send control signals from the SCADA. Formatted in the form ```[{"key": value}, ...]```, or in TC/TVC format, or formatted as a [scenario json](#43-scenario-file). The suffix is used to define the source of the command, i.e. an automaton could publish on HMIControl.automaton_name
+- HMIControl.>: to send control signals from the SCADA. Formatted in the form ```[{"key": value}, ...]```, or in TC/TVC format, or formatted as a [scenario json](#43-scenario-file). A control can carry an optional "t_start" (simulation time, applied now if already past). The suffix is used to define the source of the command, i.e. an automaton could publish on HMIControl.automaton_name
 
 For both topics, it replies with "OK" if the control was correctly formatted and could be implemented, else it replies with some error message
 
