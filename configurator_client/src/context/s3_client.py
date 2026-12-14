@@ -12,10 +12,10 @@ import tempfile
 from pathlib import Path
 
 import boto3
+import toml
 
 from src.export_clickhouse_tables import Clickhouse_Tables
-from src.game_master_client import GameMasterClient
-from src.config import CONTEXT_BUCKET, ARCHIVE_BUCKET, DSL_SERVER_URL, S3_ENDPOINT, S3_ACCESS_KEY, S3_PRIVATE_KEY
+from src.config import CONTEXT_BUCKET, ARCHIVE_BUCKET, S3_ENDPOINT, S3_ACCESS_KEY, S3_PRIVATE_KEY
 from src.context.context_client import Context_Client
 
 
