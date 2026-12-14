@@ -9,7 +9,7 @@ co-simulation of power systems.
 import { invoke } from "@tauri-apps/api/core";
 import { createStore } from "solid-js/store";
 import { createMemo } from "solid-js";
-import { getConfigSync } from "@/hooks/useConfig";
+import { getKeycloak, getRealmUrl } from "../keycloak-settings";
 
 export interface JwtPayload {
   exp?: number;
@@ -115,10 +115,10 @@ export const getValidToken = async (): Promise<string | null> => {
   refreshPromise = (async () => {
     try {
       const parsedToken = parseJwt(currentAccess);
-      const config = getConfigSync();
+      const kc = getKeycloak();
       const issuer = parsedToken?.iss;
-      const clientId = parsedToken?.azp || config.keycloakClientId;
-      const baseUrl = issuer || `${config.keycloakUrl}/realms/${config.keycloakRealm}`;
+      const clientId = parsedToken?.azp || kc.clientId;
+      const baseUrl = getRealmUrl(issuer);
       const tokenEndpoint = `${baseUrl}/protocol/openid-connect/token`;
 
       const response = await invoke<string>("refresh_token", {

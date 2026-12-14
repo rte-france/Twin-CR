@@ -6,13 +6,11 @@ This file is part of Twin-CR, a platform for real-time cyber-physical
 co-simulation of power systems.
 */
 
-import { Effect, Ref } from "effect";
+import { Effect } from "effect";
 import { type SettingsError } from "./error";
 import { type SettingsType } from "./schemas";
 
 export interface SettingsService {
-  readonly currentSettings: Ref.Ref<SettingsType>;
-
   readonly loadSettings: Effect.Effect<SettingsType, SettingsError>;
 
   readonly patchSettings: (

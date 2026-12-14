@@ -8,7 +8,7 @@ co-simulation of power systems.
 
 import { createSignal, createEffect, onCleanup, Switch, Show } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { FiX } from "solid-icons/fi";
+import { FiSettings, FiX } from "solid-icons/fi";
 import { Effect } from "effect";
 
 import { systemRuntime } from "@/config/runtime";
@@ -30,7 +30,8 @@ import { useAppMode } from "@/hooks/useAppMode";
 import { Mode } from "@/services/app-mode";
 import { LobbyStatus } from "@/features/lobby-settings";
 import { UserBadge } from "@/features/auth";
-import { getArgusConfig } from "@/services/config";
+import { SettingsDialog } from "@/features/settings/components/SettingsDialog";
+import { getSettings } from "@/services/settings";
 
 type View = "SESSIONS" | "TEMPLATES" | "MY_SESSIONS";
 
@@ -39,6 +40,7 @@ export const Lobby = () => {
   const close = () => appWindow.close();
 
   const [view, setView] = createSignal<View>("SESSIONS");
+  const [settingsOpen, setSettingsOpen] = createSignal(false);
 
   const [isFetching, setIsFetching] = createSignal(true);
   const [sessions, setSessions] = createSignal<GameSession[]>([]);
@@ -147,6 +149,14 @@ export const Lobby = () => {
             </div>
 
             <button
+              onClick={() => setSettingsOpen(true)}
+              title="Settings"
+              class="w-9 h-9 flex items-center justify-center text-slate-400 hover:bg-slate-700 hover:text-white transition-colors"
+            >
+              <FiSettings class="w-4 h-4" />
+            </button>
+
+            <button
               onClick={() => close()}
               class="w-9 h-9 flex items-center justify-center text-slate-400 hover:bg-red-500 hover:text-white transition-colors"
             >
@@ -189,7 +199,7 @@ export const Lobby = () => {
             >
               Local dev session
             </button>
-            <Show when={getArgusConfig().environment === "development"}>
+            <Show when={getSettings().application.environment === "development"}>
               <button
                 class="px-1 py-0.5 text-xs bg-gray-500 hover:bg-gray-400 text-white"
                 title="Initialize and start a simulation of a compose stack in MODE=FILESYSTEM"
@@ -205,6 +215,8 @@ export const Lobby = () => {
           <LobbyStatus />
         </div>
       </div>
+
+      <SettingsDialog open={settingsOpen()} onOpenChange={setSettingsOpen} />
     </div>
   );
 };

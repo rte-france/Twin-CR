@@ -16,9 +16,21 @@ export interface SettingFieldDefinition {
   placeholder?: string;
 }
 
-export interface SettingSectionDefinition {
+/** A node of the settings tree. Fields are stored under the ids of their ancestors; `root` stores them at the top level. */
+export interface SettingNode {
   id: string;
   title: string;
   description?: string;
+  fields?: SettingFieldDefinition[];
+  children?: SettingNode[];
+  root?: boolean;
+}
+
+/** A node with fields, as shown in the panel. */
+export interface SettingSection {
+  id: string;
+  title: string;
+  description?: string;
+  storage: string[];
   fields: SettingFieldDefinition[];
 }

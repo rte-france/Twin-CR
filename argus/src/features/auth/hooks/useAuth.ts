@@ -8,11 +8,11 @@ co-simulation of power systems.
 
 import { createMemo } from "solid-js";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { getConfigSync, setCustomKeycloakUrl } from "@/hooks/useConfig";
 import { tokenParsed, setAccessToken, setRefreshToken } from "../stores/authStore";
+import { getKeycloak, getRealmUrl } from "../keycloak-settings";
 
 export const useAuth = () => {
-  const getClientId = () => getConfigSync().keycloakClientId;
+  const getClientId = () => getKeycloak().clientId;
 
   const user = () => {
     const parsed = tokenParsed();
@@ -41,20 +41,20 @@ export const useAuth = () => {
   });
 
   const logout = async () => {
-    const config = getConfigSync();
+    const realmUrl = getRealmUrl(tokenParsed()?.iss);
+    const kc = getKeycloak();
     setAccessToken(null);
     setRefreshToken(null);
     sessionStorage.removeItem("oauth_verifier");
     sessionStorage.removeItem("oauth_state");
     sessionStorage.removeItem("oauth_redirect_uri");
 
-    const logoutUrl = `${config.keycloakUrl}/realms/${config.keycloakRealm}/protocol/openid-connect/logout?client_id=${config.keycloakClientId}`;
+    const logoutUrl = `${realmUrl}/protocol/openid-connect/logout?client_id=${kc.clientId}`;
     await openUrl(logoutUrl);
   };
 
   const manageAccount = async () => {
-    const config = getConfigSync();
-    const accountUrl = `${config.keycloakUrl}/realms/${config.keycloakRealm}/account/`;
+    const accountUrl = `${getRealmUrl(tokenParsed()?.iss)}/account/`;
     await openUrl(accountUrl);
   };
 
@@ -69,7 +69,6 @@ export const useAuth = () => {
     hasRole,
     logout,
     manageAccount,
-    setCustomKeycloakUrl,
     isTemplateManager,
     isSessionLauncher,
     isParticipantGM,

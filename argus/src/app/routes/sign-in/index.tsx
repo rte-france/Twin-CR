@@ -8,27 +8,27 @@ co-simulation of power systems.
 
 import { createEffect, createSignal, Show } from "solid-js";
 import { useNavigate } from "@solidjs/router";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { FiX, FiServer, FiLogIn, FiAlertCircle } from "solid-icons/fi";
+import { FiServer, FiLogIn, FiAlertCircle } from "solid-icons/fi";
 
-import { accessToken, authError, loginWithKeycloak } from "@/features/auth";
-import { getConfigSync, setCustomKeycloakUrl } from "@/hooks/useConfig";
-import { getArgusConfig } from "@/services/config";
+import {
+  accessToken,
+  authError,
+  getKeycloak,
+  loginWithKeycloak,
+} from "@/features/auth";
+import { getSettings } from "@/services/settings";
 
 export const SignIn = () => {
-  const appWindow = getCurrentWindow();
-  const config = getConfigSync();
   const navigate = useNavigate();
 
   // Keycloak of the configuration (Nomad infrastructure), and of a local compose stack in development
-  const argusConfig = getArgusConfig();
-  const infraUrl = argusConfig.keycloak_url;
+  const infraUrl = getSettings().application.oauth.keycloak_url as string;
   const devUrl =
-    argusConfig.environment === "development"
-      ? argusConfig.keycloak_dev_url || ""
+    getSettings().application.environment === "development"
+      ? (getSettings().application.oauth.keycloak_dev_url as string) || ""
       : "";
 
-  const [authUrl, setAuthUrl] = createSignal<string>(config.keycloakUrl);
+  const [authUrl, setAuthUrl] = createSignal<string>(getKeycloak().url);
   const [showOtherServer, setShowOtherServer] = createSignal(false);
   // Keycloak URL of the login in progress, to show which button waits for the browser
   const [pendingUrl, setPendingUrl] = createSignal<string | null>(null);
@@ -50,17 +50,11 @@ export const SignIn = () => {
     }
   });
 
-  const close = () => appWindow.close();
-
   // The chosen Keycloak is kept for the run (token refresh, logout), as a custom URL
   const login = async (url: string) => {
-    setCustomKeycloakUrl(url);
     setPendingUrl(url);
 
-    await loginWithKeycloak({
-      ...config,
-      keycloakUrl: url,
-    });
+    await loginWithKeycloak(url);
 
     if (!authError()) {
       setWaitingFrom(accessToken());
@@ -83,20 +77,6 @@ export const SignIn = () => {
   };
 
   return (
-    <div class="flex flex-col h-screen overflow-hidden select-none font-sans">
-      <div
-        data-tauri-drag-region
-        class="h-10 flex items-center justify-between px-4 bg-[var(--sidebar-bg)] border-b border-[var(--border-light)] z-50"
-      >
-        <h1 class="text-sm font-medium">Twin-CR</h1>
-        <button
-          onClick={close}
-          class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-red-500/20 hover:text-red-500 transition-all group"
-        >
-          <FiX class="w-4 h-4 group-active:scale-95" />
-        </button>
-      </div>
-
       <div class="relative flex-1 bg-[var(--bg)] text-[var(--fg)] transition-colors duration-300">
         <div
           class="absolute inset-0 pointer-events-none"
@@ -227,7 +207,7 @@ export const SignIn = () => {
                 >
                   Continue in local mode
                 </button>
-                <Show when={argusConfig.environment === "development"}>
+                <Show when={getSettings().application.environment === "development"}>
                   <button
                     type="button"
                     onClick={() => navigate("/local-lobby")}
@@ -242,6 +222,5 @@ export const SignIn = () => {
           </div>
         </div>
       </div>
-    </div>
   );
 };

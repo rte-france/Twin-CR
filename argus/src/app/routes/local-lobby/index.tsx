@@ -8,8 +8,7 @@ co-simulation of power systems.
 
 import { createSignal, Show } from "solid-js";
 import { useNavigate } from "@solidjs/router";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { FiX, FiArrowLeft, FiAlertCircle, FiPlay, FiMonitor } from "solid-icons/fi";
+import { FiAlertCircle, FiPlay, FiMonitor } from "solid-icons/fi";
 import { Effect, Exit } from "effect";
 
 import { systemRuntime } from "@/config/runtime";
@@ -45,7 +44,6 @@ const isWrongModeLikely = (error: GmError): boolean => {
  * step of the legacy Python HMI), then the workspace's Start button starts the simulation.
  */
 export const LocalLobby = () => {
-  const appWindow = getCurrentWindow();
   const navigate = useNavigate();
   const [, setMode] = useAppMode();
 
@@ -97,29 +95,7 @@ export const LocalLobby = () => {
   };
 
   return (
-    <div class="flex flex-col h-screen overflow-hidden select-none font-sans">
-      <div
-        data-tauri-drag-region
-        class="h-10 flex items-center justify-between px-4 bg-[var(--sidebar-bg)] border-b border-[var(--border-light)] z-50"
-      >
-        <div class="flex items-center gap-2">
-          <button
-            onClick={() => navigate(-1)}
-            title="Back (sign-in or lobby)"
-            class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-[var(--theme-hover)] transition-all"
-          >
-            <FiArrowLeft class="w-4 h-4" />
-          </button>
-          <h1 class="text-sm font-medium">Twin-CR · Local lobby</h1>
-        </div>
-        <button
-          onClick={() => appWindow.close()}
-          class="w-7 h-7 flex items-center justify-center rounded-md hover:bg-red-500/20 hover:text-red-500 transition-all group"
-        >
-          <FiX class="w-4 h-4 group-active:scale-95" />
-        </button>
-      </div>
-
+    <div class="flex flex-col flex-1 min-h-0">
       <div class="relative flex-1 flex flex-col items-center justify-center p-8 bg-[var(--bg)] text-[var(--fg)]">
         <div class="flex flex-col gap-6 w-full max-w-md">
           <div class="text-center">

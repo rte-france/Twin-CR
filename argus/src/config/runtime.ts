@@ -23,7 +23,6 @@ import { LobbyClientLive } from "@/services/lobby";
 import { HergeClientLive } from "@/services/herge";
 import { ExtensionLive, ExtensionRendererLive } from "@/services/extensions";
 import { BackendLive } from "@/services/backend";
-// import { ConfigServiceLive } from "@/services/config";
 import { FileSystemLive } from "@/services/file-system";
 import { SettingsLive } from "@/services/settings";
 
@@ -39,7 +38,6 @@ const HttpServicesLayer = Layer.mergeAll(HttpClientLayer, FetchBridgeLive).pipe(
 
 const BaseServicesLayer = Layer.mergeAll(
   SettingsLive,
-  // ConfigServiceLive,
   FileSystemLive,
   ExtensionLive,
   ExtensionRendererLive,

@@ -11,6 +11,7 @@ import { App } from "./app";
 
 import { bootstrapFetchBridge } from "@/utils/bootstrapFetchBridge";
 import { bootstrapFileSystemBridge } from "@/utils/bootstrapFileSystemBridge";
+import { loadSettingsAtBoot } from "@/services/settings";
 
 import "./icons-bundle";
 import "./styles/index.css";
@@ -18,4 +19,6 @@ import "./styles/index.css";
 bootstrapFetchBridge();
 bootstrapFileSystemBridge();
 
-render(() => <App />, document.getElementById("root") as HTMLElement);
+loadSettingsAtBoot().then(() =>
+  render(() => <App />, document.getElementById("root") as HTMLElement),
+);

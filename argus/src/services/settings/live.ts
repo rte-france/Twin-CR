@@ -6,13 +6,14 @@ This file is part of Twin-CR, a platform for real-time cyber-physical
 co-simulation of power systems.
 */
 
-import { Context, Effect, Layer, Ref } from "effect";
+import { Context, Effect, Layer } from "effect";
 import { listen } from "@tauri-apps/api/event";
 
 import { getDefaultSettings } from "@/utils/getDefaultSettings";
 import { type SettingsType } from "./schemas";
 import { getSettingsCommand, patchSettingsCommand } from "./api";
 import { type SettingsService } from "./service";
+import { applySettings } from "./store";
 
 export class SettingsTag extends Context.Tag("Settings")<
   SettingsTag,
@@ -22,16 +23,14 @@ export class SettingsTag extends Context.Tag("Settings")<
 export const SettingsLive = Layer.scoped(
   SettingsTag,
   Effect.gen(function* () {
-    const currentSettings = yield* Ref.make<SettingsType>({});
-
     const loadSettings = getSettingsCommand().pipe(
-      Effect.tap((settings) => Ref.set(currentSettings, settings)),
+      Effect.tap(applySettings),
       Effect.withSpan("SettingsService.loadSettings"),
     );
 
     const patchSettings = (patch: Record<string, any>) =>
       patchSettingsCommand({ patch }).pipe(
-        Effect.tap((updated) => Ref.set(currentSettings, updated)),
+        Effect.tap(applySettings),
         Effect.withSpan("SettingsService.patchSettings"),
       );
 
@@ -52,14 +51,13 @@ export const SettingsLive = Layer.scoped(
     yield* Effect.acquireRelease(
       Effect.tryPromise(() =>
         listen<SettingsType>("settings-changed", (event) => {
-          Effect.runPromise(Ref.set(currentSettings, event.payload));
+          applySettings(event.payload);
         }),
       ),
       (unlisten) => Effect.sync(() => unlisten()),
     ).pipe(Effect.ignore);
 
     return SettingsTag.of({
-      currentSettings,
       loadSettings,
       patchSettings,
     });

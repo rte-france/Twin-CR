@@ -8,30 +8,17 @@ This template should help get you started developing with Tauri, Solid and Types
 
 ## Setup variables
 
-Argus reads a config file to set up some variables needed at startup. A default config file is provided : src-tauri/config.json. Its content is copied in <user directory>/.config/com.twincr.argus/config.json.
+Argus settings live in Tauri's `settings.json` (app config directory), which is the single source of truth.
+Edit them in the Settings panel; defaults are declared in `src/config/settings.ts`. Missing keys fall back to these defaults.
 
-It contains URLs for keycloak, session_manager and lobby :
-```
-{
-  "keycloak_url": "https://keycloak.localhost",
-  "keycloak_dev_url": "https://localhost:8443",
-  "keycloak_realm": "twineu",
-  "keycloak_client_id": "session-manager-client",
-  "session_manager_url": "http://localhost:8090",
-  "lobby_url": "http://localhost:8080",
-  "api_url": "http://localhost:3000",
-  "api_token": "",
-  "oauth_dev_port": 8005
-}
-```
-
-The config.json file is created automatically at startup. You can modify its content to fit your needs. In this case, you need to restart the application.
+The settings tree is `application` (`environment`, `oauth`, `lobby`) and `network` (`proxy`).
+The `application.environment` setting (`development`, `staging`, `production`) enables the local dev entries.
 
 Argus needs Keycloak served over HTTPS. Follow the setup in
 [keycloak/README.md](../keycloak/README.md) first — generating the certificate,
 trusting it, and mapping the `keycloak` hostname.
 
-`session_manager_url` does differ by mode: `http://localhost:8090` natively,
+`application.lobby.session_manager_url` (Settings > Application > Lobby) does differ by mode: `http://localhost:8090` natively,
 `http://session-manager:8090` inside docker compose (profile `argus`).
 
 The HERGE GIS viewer reads the URL of its ArcGIS REST services from the settings

@@ -6,8 +6,8 @@ This file is part of Twin-CR, a platform for real-time cyber-physical
 co-simulation of power systems.
 */
 
-import { createSignal, onMount } from "solid-js";
-import { Route, Router } from "@solidjs/router";
+import { createSignal, onMount, type ParentProps } from "solid-js";
+import { Navigate, Route, Router, useLocation } from "@solidjs/router";
 import { Effect, Exit } from "effect";
 
 import { getSystemRuntime } from "@/utils/getSystemRuntime";
@@ -22,14 +22,23 @@ import { Floating } from "./routes/floating";
 import { FloatingLayout } from "./layout/floating";
 import { Lobby } from "./routes/lobby";
 import { LocalLobby } from "./routes/local-lobby";
+import { LobbyLayout } from "./layout/lobby";
 import { resolveInitialPath, getParentLabelFromUrl } from "./routes/routingUtils";
 
-const RootRoute = () => {
-  const token = accessToken();
-  if (token) {
-    return <Lobby />;
-  }
-  return <SignIn />;
+const RootRoute = () => (accessToken() ? <Lobby /> : <Navigate href="/sign-in" />);
+
+/** Window frame of the pre-session screens (sign-in, local lobby). */
+const AuthLayout = (props: ParentProps) => {
+  const location = useLocation();
+  const isLocal = () => location.pathname === "/local-lobby";
+  return (
+    <LobbyLayout
+      title={isLocal() ? "Twin-CR · Local lobby" : "Twin-CR"}
+      showBack={isLocal()}
+    >
+      {props.children}
+    </LobbyLayout>
+  );
 };
 
 const Routing = () => {
@@ -74,9 +83,12 @@ const Routing = () => {
   return (
     <Router url={initialUrl}>
       <Route path="/" component={RootRoute} />
-      <Route path="/sign-in" component={SignIn} />
       <Route path="/lobby" component={Lobby} />
-      <Route path="/local-lobby" component={LocalLobby} />
+
+      <Route component={AuthLayout}>
+        <Route path="/sign-in" component={SignIn} />
+        <Route path="/local-lobby" component={LocalLobby} />
+      </Route>
 
       <Route
         path="/home"

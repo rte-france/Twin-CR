@@ -7,7 +7,7 @@ co-simulation of power systems.
 */
 
 import { getValidToken } from "@/features/auth";
-import { getArgusConfig } from "@/services/config";
+import { getSettings } from "@/services/settings";
 import {
   AccessKeyTyped,
   GameSession,
@@ -18,6 +18,9 @@ import {
   FileInfo,
 } from "./types";
 import type { TreeNode } from "@/features/lobby/types";
+
+const sessionManagerUrl = () =>
+  getSettings().application.lobby.session_manager_url as string;
 
 /** A rejection's message, whatever was thrown. */
 function describe(err: unknown): string {
@@ -79,20 +82,20 @@ export async function apiFetch(url: string, options: RequestInit = {}) {
 // SESSIONS
 
 export async function getSessions(): Promise<GameSession[]> {
-  return apiFetch(getArgusConfig().session_manager_url + "/sessions", {
+  return apiFetch(sessionManagerUrl() + "/sessions", {
     method: "GET",
   });
 }
 
 export async function getMySessions(): Promise<GameSession[]> {
-  return apiFetch(getArgusConfig().session_manager_url + "/sessions/me", {
+  return apiFetch(sessionManagerUrl() + "/sessions/me", {
     method: "GET",
   });
 }
 
 export async function createSession(sessionData: GameSessionCreate) {
   return apiFetch(
-    getArgusConfig().session_manager_url + "/sessions/new_session",
+    sessionManagerUrl() + "/sessions/new_session",
     {
       method: "POST",
       body: JSON.stringify(sessionData),
@@ -104,7 +107,7 @@ export async function getAccessKeys(
   sessionId: number,
 ): Promise<AccessKeyTyped[]> {
   return apiFetch(
-    `${getArgusConfig().session_manager_url}/sessions/keys/${sessionId}`,
+    `${sessionManagerUrl()}/sessions/keys/${sessionId}`,
     {
       method: "GET",
     },
@@ -112,7 +115,7 @@ export async function getAccessKeys(
 }
 
 export async function setAccessKeys(accessKeyData: AccessKeyTyped) {
-  return apiFetch(getArgusConfig().session_manager_url + "/sessions/key", {
+  return apiFetch(sessionManagerUrl() + "/sessions/key", {
     method: "POST",
     body: JSON.stringify(accessKeyData),
   });
@@ -120,7 +123,7 @@ export async function setAccessKeys(accessKeyData: AccessKeyTyped) {
 
 export async function launchSession(sessionId: number) {
   return apiFetch(
-    `${getArgusConfig().session_manager_url}/sessions/${sessionId}/launch`,
+    `${sessionManagerUrl()}/sessions/${sessionId}/launch`,
     {
       method: "POST",
     },
@@ -129,7 +132,7 @@ export async function launchSession(sessionId: number) {
 
 export async function stopSession(sessionId: number) {
   return apiFetch(
-    `${getArgusConfig().session_manager_url}/sessions/${sessionId}/stop`,
+    `${sessionManagerUrl()}/sessions/${sessionId}/stop`,
     {
       method: "POST",
     },
@@ -138,7 +141,7 @@ export async function stopSession(sessionId: number) {
 
 export async function deleteSession(sessionId: number) {
   return apiFetch(
-    `${getArgusConfig().session_manager_url}/sessions/${sessionId}/delete`,
+    `${sessionManagerUrl()}/sessions/${sessionId}/delete`,
     {
       method: "DELETE",
     },
@@ -150,7 +153,7 @@ export async function connectSession(params: {
   password_gm: string;
   password_operator: string;
 }) {
-  return apiFetch(`${getArgusConfig().session_manager_url}/sessions/connect`, {
+  return apiFetch(`${sessionManagerUrl()}/sessions/connect`, {
     method: "POST",
     body: JSON.stringify(params), // Credentials in body, not query string that is logged
   });
@@ -160,7 +163,7 @@ export async function connectSession(params: {
 
 export async function getFolderChildren(folderId: number): Promise<TreeNode[]> {
   return apiFetch(
-    `${getArgusConfig().session_manager_url}/tree/${folderId}/children`,
+    `${sessionManagerUrl()}/tree/${folderId}/children`,
     {
       method: "GET",
     },
@@ -168,25 +171,25 @@ export async function getFolderChildren(folderId: number): Promise<TreeNode[]> {
 }
 
 export async function getTree(folderId: number): Promise<TreeNode[]> {
-  return apiFetch(`${getArgusConfig().session_manager_url}/tree/${folderId}/subtree`, {
+  return apiFetch(`${sessionManagerUrl()}/tree/${folderId}/subtree`, {
     method: "GET",
   });
 }
 
 export async function getTemplateFolders(): Promise<TemplateFolder[]> {
-  return apiFetch(`${getArgusConfig().session_manager_url}/tree/folders`, {
+  return apiFetch(`${sessionManagerUrl()}/tree/folders`, {
     method: "GET",
   });
 }
 
 export async function initUserTree(): Promise<TreeNode[]> {
-  return apiFetch(`${getArgusConfig().session_manager_url}/tree/init_user`, {
+  return apiFetch(`${sessionManagerUrl()}/tree/init_user`, {
     method: "GET",
   });
 }
 
 export async function newFolder(newFolder: NewFolder) {
-  return apiFetch(getArgusConfig().session_manager_url + "/tree/new_folder", {
+  return apiFetch(sessionManagerUrl() + "/tree/new_folder", {
     method: "POST",
     body: JSON.stringify(newFolder),
   });
@@ -195,7 +198,7 @@ export async function newFolder(newFolder: NewFolder) {
 export async function deleteNode(
   nodeId: number,
 ): Promise<{ parent_id: number | null }> {
-  return apiFetch(getArgusConfig().session_manager_url + `/tree/${nodeId}`, {
+  return apiFetch(sessionManagerUrl() + `/tree/${nodeId}`, {
     method: "DELETE",
   });
 }
@@ -215,7 +218,7 @@ export interface SessionResourceDefaults {
 
 /** Services whose resources a template can set ([resources.<service>] of its config.toml), with their defaults */
 export async function getSessionResourceDefaults(): Promise<SessionResourceDefaults> {
-  return apiFetch(`${getArgusConfig().session_manager_url}/templates/session_resources`, {
+  return apiFetch(`${sessionManagerUrl()}/templates/session_resources`, {
     method: "GET",
   });
 }
@@ -224,7 +227,7 @@ export async function getTemplateDetails(
   template_id: number,
 ): Promise<TemplateDetails> {
   return apiFetch(
-    `${getArgusConfig().session_manager_url}/templates/${template_id}`,
+    `${sessionManagerUrl()}/templates/${template_id}`,
     {
       method: "GET",
     },
@@ -278,7 +281,7 @@ export async function createTemplate(
   }
 
   return apiFetch(
-    getArgusConfig().session_manager_url + "/templates/new_template",
+    sessionManagerUrl() + "/templates/new_template",
     {
       method: "POST",
       body: formData,
@@ -295,7 +298,7 @@ export async function dynawoDependencies(file: File): Promise<string[]> {
   const formData = new FormData();
   formData.append("xml_file", file);
   const result = await apiFetch(
-    getArgusConfig().session_manager_url + "/templates/dynawo_dependencies",
+    sessionManagerUrl() + "/templates/dynawo_dependencies",
     { method: "POST", body: formData },
   );
   return result.references;
@@ -319,7 +322,7 @@ export async function createTemplateExpert(
   }
 
   return apiFetch(
-    getArgusConfig().session_manager_url + "/templates/new_template_expert",
+    sessionManagerUrl() + "/templates/new_template_expert",
     {
       method: "POST",
       body: formData,
@@ -336,7 +339,7 @@ export async function renameTemplate(
   });
 
   return apiFetch(
-    `${getArgusConfig().session_manager_url}/templates/rename/${templateId}?${params}`, {
+    `${sessionManagerUrl()}/templates/rename/${templateId}?${params}`, {
       method: "PATCH",
     }
   );
@@ -358,7 +361,7 @@ function keyAsPath(key: string) {
 /** A stored file's raw bytes; call .text() or .bytes() on the result as fits. */
 export async function getFileContent(key: string): Promise<Response> {
   return apiFetchRaw(
-    `${getArgusConfig().session_manager_url}/file/${keyAsPath(key)}`,
+    `${sessionManagerUrl()}/file/${keyAsPath(key)}`,
     {
       method: "GET",
     },
@@ -367,7 +370,7 @@ export async function getFileContent(key: string): Promise<Response> {
 
 export async function getFileInfo(storageKey: string): Promise<FileInfo> {
   return apiFetch(
-    `${getArgusConfig().session_manager_url}/file-info/${keyAsPath(storageKey)}`,
+    `${sessionManagerUrl()}/file-info/${keyAsPath(storageKey)}`,
     {
       method: "GET",
     },

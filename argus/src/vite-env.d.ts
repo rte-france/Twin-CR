@@ -23,6 +23,7 @@ declare module "solid-js" {
       [elemName: `react-${string}`]: solid.JSX.HTMLAttributes<HTMLElement> & {
         "prop:mfeProps"?: any;
       };
+      "argus-settings": solid.JSX.HTMLAttributes<HTMLElement>;
       "iconify-icon": {
         icon: string;
         style?: any;

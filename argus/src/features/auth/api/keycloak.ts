@@ -10,9 +10,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { onOpenUrl, getCurrent } from "@tauri-apps/plugin-deep-link";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { listen } from "@tauri-apps/api/event";
-import { type AppConfig } from "@/services/config";
-import { getConfigSync } from "@/hooks/useConfig";
 import { setAccessToken, setAuthError, setRefreshToken } from "../stores/authStore";
+import { getKeycloak } from "../keycloak-settings";
 
 export type AuthBackendError =
   | { _tag: "ClientInit"; message: string }
@@ -68,14 +67,15 @@ const generateCodeChallenge = async (verifier: string): Promise<string> => {
     .replace(/=+$/, "");
 };
 
-export const loginWithKeycloak = async (config: AppConfig): Promise<void> => {
+export const loginWithKeycloak = async (keycloakUrl = getKeycloak().url): Promise<void> => {
   setAuthError(null);
+  const kc = getKeycloak();
   const state = generateRandomString();
   const verifier = generateRandomString();
 
   sessionStorage.setItem("oauth_state", state);
   sessionStorage.setItem("oauth_verifier", verifier);
-  sessionStorage.setItem("oauth_keycloak_url", config.keycloakUrl);
+  sessionStorage.setItem("oauth_keycloak_url", keycloakUrl);
   // Potential left over of an earlier attempt
   sessionStorage.removeItem("oauth_redirect_uri");
 
@@ -87,7 +87,7 @@ export const loginWithKeycloak = async (config: AppConfig): Promise<void> => {
 
   let redirectUri = "twincr://login";
   if (useOAuthServer) {
-    const devPort = config.oauthDevPort;
+    const devPort = kc.oauthDevPort;
     try {
       await invoke<number>("start_oauth_server", { port: devPort });
       redirectUri = `http://localhost:${devPort}`;
@@ -98,7 +98,7 @@ export const loginWithKeycloak = async (config: AppConfig): Promise<void> => {
   }
 
   const params = new URLSearchParams({
-    client_id: config.keycloakClientId,
+    client_id: kc.clientId,
     response_type: "code",
     redirect_uri: redirectUri,
     scope: "openid profile email",
@@ -106,7 +106,7 @@ export const loginWithKeycloak = async (config: AppConfig): Promise<void> => {
     code_challenge: challenge,
     code_challenge_method: "S256",
   });
-  const authUrl = `${config.keycloakUrl}/realms/${config.keycloakRealm}/protocol/openid-connect/auth?${params}`;
+  const authUrl = `${keycloakUrl}/realms/${kc.realm}/protocol/openid-connect/auth?${params}`;
 
   await openUrl(authUrl);
 };
@@ -143,15 +143,16 @@ export const initAuth = (): void => {
       }
       exchangingCode = code;
 
-      const config = getConfigSync();
-      const tokenEndpoint = `${config.keycloakUrl}/realms/${config.keycloakRealm}/protocol/openid-connect/token`;
+      const kc = getKeycloak();
+      const keycloakUrl = sessionStorage.getItem("oauth_keycloak_url") || kc.url;
+      const tokenEndpoint = `${keycloakUrl}/realms/${kc.realm}/protocol/openid-connect/token`;
       const savedRedirectUri = sessionStorage.getItem("oauth_redirect_uri");
 
       console.log("[Auth] Exchanging code with token endpoint:", tokenEndpoint);
 
       const tokenResponse = await invoke<string>("exchange_code", {
         code,
-        clientId: config.keycloakClientId,
+        clientId: kc.clientId,
         tokenUrl: tokenEndpoint,
         codeVerifier: verifier || "",
         redirectUri: savedRedirectUri || undefined,
