@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<iidm:network xmlns:iidm="http://www.powsybl.org/schema/iidm/1_4" id="Nordic32_corrige" caseDate="2019-07-30T16:39:00.000+02:00" forecastDistance="0" sourceFormat="NF">
+<iidm:network xmlns:iidm="http://www.powsybl.org/schema/iidm/1_4" xmlns:m="http://www.powsybl.org/schema/iidm/ext/measurements/1_0" xmlns:dm="http://www.powsybl.org/schema/iidm/ext/discrete_measurements/1_0" id="Nordic32_corrige" caseDate="2019-07-30T16:39:00.000+02:00" forecastDistance="0" sourceFormat="NF">
     <iidm:substation id="S_4011" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="1011_130" nominalV="130.0" highVoltageLimit="136.5" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="1011_131" node="0"/>
@@ -137,6 +138,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4012" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="1012_130" nominalV="130.0" highVoltageLimit="136.5" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="1012_131" node="0"/>
@@ -313,6 +315,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_1013" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="1013_130" nominalV="130.0" highVoltageLimit="136.5" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="1013_131" node="0"/>
@@ -418,6 +421,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_1014" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="1014_130" nominalV="130.0" highVoltageLimit="136.5" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="1014_131" node="0"/>
@@ -470,6 +474,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_1021" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="1021_130" nominalV="130.0" highVoltageLimit="136.5" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="1021_131" node="0"/>
@@ -518,6 +523,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4022" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="1022_130" nominalV="130.0" highVoltageLimit="136.5" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="1022_131" node="0"/>
@@ -670,6 +676,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_1041" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="1041_130" nominalV="130.0" highVoltageLimit="136.5" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="1041_131" node="0"/>
@@ -745,6 +752,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_1042" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="1042_130" nominalV="130.0" highVoltageLimit="136.5" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="1042_131" node="0"/>
@@ -848,6 +856,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_1043" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="1043_130" nominalV="130.0" highVoltageLimit="136.5" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="1043_131" node="0"/>
@@ -959,6 +968,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4044" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="1044_130" nominalV="130.0" highVoltageLimit="136.5" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="1044_131" node="0"/>
@@ -1094,6 +1104,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4045" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="1045_130" nominalV="130.0" highVoltageLimit="136.5" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="1045_131" node="0"/>
@@ -1225,6 +1236,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4031" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="2031_220" nominalV="220.0" highVoltageLimit="231.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="2031_221" node="0"/>
@@ -1353,6 +1365,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_2032" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="2032_220" nominalV="220.0" highVoltageLimit="231.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="2032_221" node="0"/>
@@ -1454,6 +1467,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4021" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="4021_400" nominalV="400.0" highVoltageLimit="420.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="4021_401" node="0"/>
@@ -1504,6 +1518,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4032" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="4032_400" nominalV="400.0" highVoltageLimit="420.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="4032_401" node="0"/>
@@ -1520,6 +1535,7 @@
         </iidm:voltageLevel>
     </iidm:substation>
     <iidm:substation id="S_4041" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="4041_400" nominalV="400.0" highVoltageLimit="420.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="4041_401" node="0"/>
@@ -1631,6 +1647,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4042" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="4042_400" nominalV="400.0" highVoltageLimit="420.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="4042_401" node="0"/>
@@ -1736,6 +1753,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4043" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="4043_400" nominalV="400.0" highVoltageLimit="420.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="4043_401" node="0"/>
@@ -1811,6 +1829,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4046" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="4046_400" nominalV="400.0" highVoltageLimit="420.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="4046_401" node="0"/>
@@ -1882,6 +1901,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4047" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="4047_400" nominalV="400.0" highVoltageLimit="420.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="4047_401" node="0"/>
@@ -1983,6 +2003,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4051" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="4051_400" nominalV="400.0" highVoltageLimit="420.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="4051_401" node="0"/>
@@ -2090,6 +2111,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4061" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="4061_400" nominalV="400.0" highVoltageLimit="420.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="4061_401" node="0"/>
@@ -2155,6 +2177,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4062" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="4062_400" nominalV="400.0" highVoltageLimit="420.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="4062_401" node="0"/>
@@ -2260,6 +2283,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4063" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="4063_400" nominalV="400.0" highVoltageLimit="420.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="4063_401" node="0"/>
@@ -2361,6 +2385,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4071" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="4071_400" nominalV="400.0" highVoltageLimit="420.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="4071_401" node="0"/>
@@ -2472,6 +2497,7 @@
         </iidm:twoWindingsTransformer>
     </iidm:substation>
     <iidm:substation id="S_4072" country="FR" tso="RTE">
+        <iidm:property name="paysCvg" value="FRANCE"/>
         <iidm:voltageLevel id="4072_400" nominalV="400.0" highVoltageLimit="420.0" topologyKind="NODE_BREAKER">
             <iidm:nodeBreakerTopology>
                 <iidm:busbarSection id="4072_401" node="0"/>
@@ -2780,4 +2806,1871 @@
         <iidm:currentLimits1 permanentLimit="2020.0"/>
         <iidm:currentLimits2 permanentLimit="2020.0"/>
     </iidm:line>
+<!-- ===== TELEMESURES (generated by scripts/add_telemesures_nordic.py, do not edit by hand) ===== -->
+    <iidm:extension id="L1011-1013a">
+        <m:measurements>
+            <m:measurement id="L1011-1013a 2 P" type="ACTIVE_POWER" side="TWO" value="216.30035719786162" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1011-1013a 2 Q" type="REACTIVE_POWER" side="TWO" value="-26.923695980473745" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L1011-1013b">
+        <m:measurements>
+            <m:measurement id="L1011-1013b 2 P" type="ACTIVE_POWER" side="TWO" value="216.30035719786162" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1011-1013b 2 Q" type="REACTIVE_POWER" side="TWO" value="-26.923695980473745" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L1012-1014a">
+        <m:measurements>
+            <m:measurement id="L1012-1014a 1 P" type="ACTIVE_POWER" side="ONE" value="157.84700822031667" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1012-1014a 1 Q" type="REACTIVE_POWER" side="ONE" value="-17.959072937767022" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L1012-1014b">
+        <m:measurements>
+            <m:measurement id="L1012-1014b 1 P" type="ACTIVE_POWER" side="ONE" value="157.84700822031667" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1012-1014b 1 Q" type="REACTIVE_POWER" side="ONE" value="-17.959072937767022" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L1013-1014a">
+        <m:measurements>
+            <m:measurement id="L1013-1014a 1 P" type="ACTIVE_POWER" side="ONE" value="-116.30187392736109" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1013-1014a 1 Q" type="REACTIVE_POWER" side="ONE" value="5.438917631486114" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1013-1014a 2 P" type="ACTIVE_POWER" side="TWO" value="117.15298097796475" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1013-1014a 2 Q" type="REACTIVE_POWER" side="TWO" value="-0.4732047147533379" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L1013-1014b">
+        <m:measurements>
+            <m:measurement id="L1013-1014b 1 P" type="ACTIVE_POWER" side="ONE" value="-116.30187392736109" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1013-1014b 1 Q" type="REACTIVE_POWER" side="ONE" value="5.438917631486114" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1013-1014b 2 P" type="ACTIVE_POWER" side="TWO" value="117.15298097796475" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1013-1014b 2 Q" type="REACTIVE_POWER" side="TWO" value="-9998.0" standardDeviation="25.0" valid="false">
+                <m:property name="validity" value="1"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L1021-1022a">
+        <m:measurements>
+            <m:measurement id="L1021-1022a 1 P" type="ACTIVE_POWER" side="ONE" value="-188.71117240789448" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1021-1022a 1 Q" type="REACTIVE_POWER" side="ONE" value="75.56552465121668" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L1021-1022b">
+        <m:measurements>
+            <m:measurement id="L1021-1022b 1 P" type="ACTIVE_POWER" side="ONE" value="-188.71117240789448" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1021-1022b 1 Q" type="REACTIVE_POWER" side="ONE" value="75.56552465121668" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L1041-1043a">
+        <m:measurements>
+            <m:measurement id="L1041-1043a 2 P" type="ACTIVE_POWER" side="TWO" value="155.20708651639848" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1041-1043a 2 Q" type="REACTIVE_POWER" side="TWO" value="6.1025859666184035" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L1041-1043b">
+        <m:measurements>
+            <m:measurement id="L1041-1043b 2 P" type="ACTIVE_POWER" side="TWO" value="155.20708651639848" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1041-1043b 2 Q" type="REACTIVE_POWER" side="TWO" value="6.1025859666184035" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L1042-1044a">
+        <m:measurements>
+            <m:measurement id="L1042-1044a 2 P" type="ACTIVE_POWER" side="TWO" value="2.410757689530968" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1042-1044a 2 Q" type="REACTIVE_POWER" side="TWO" value="-0.5242404150989131" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L1042-1044b">
+        <m:measurements>
+            <m:measurement id="L1042-1044b 2 P" type="ACTIVE_POWER" side="TWO" value="9998.0" standardDeviation="25.0" valid="false">
+                <m:property name="validity" value="1"/>
+            </m:measurement>
+            <m:measurement id="L1042-1044b 2 Q" type="REACTIVE_POWER" side="TWO" value="-0.5242404150989131" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L1042-1045">
+        <m:measurements>
+            <m:measurement id="L1042-1045 1 P" type="ACTIVE_POWER" side="ONE" value="25.154003927096756" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1042-1045 1 Q" type="REACTIVE_POWER" side="ONE" value="-5.149278569602106" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L1043-1044a">
+        <m:measurements>
+            <m:measurement id="L1043-1044a 1 P" type="ACTIVE_POWER" side="ONE" value="-195.20470872455647" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1043-1044a 1 Q" type="REACTIVE_POWER" side="ONE" value="66.48051862511224" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L1043-1044b">
+        <m:measurements>
+            <m:measurement id="L1043-1044b 1 P" type="ACTIVE_POWER" side="ONE" value="-195.20470872455647" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L1043-1044b 1 Q" type="REACTIVE_POWER" side="ONE" value="66.48051862511224" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L2031-2032a">
+        <m:measurements>
+            <m:measurement id="L2031-2032a 1 P" type="ACTIVE_POWER" side="ONE" value="-266.8706078955433" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L2031-2032a 1 Q" type="REACTIVE_POWER" side="ONE" value="17.305582725066103" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L2031-2032b">
+        <m:measurements>
+            <m:measurement id="L2031-2032b 2 P" type="ACTIVE_POWER" side="TWO" value="-266.8706078955433" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L2031-2032b 2 Q" type="REACTIVE_POWER" side="TWO" value="17.305582725065918" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4011-4012">
+        <m:measurements>
+            <m:measurement id="L4011-4012 1 P" type="ACTIVE_POWER" side="ONE" value="-452.505660756516" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4011-4012 1 Q" type="REACTIVE_POWER" side="ONE" value="39.92932516329127" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4011-4021">
+        <m:measurements>
+            <m:measurement id="L4011-4021 1 P" type="ACTIVE_POWER" side="ONE" value="-819.4989342744256" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4011-4021 1 Q" type="REACTIVE_POWER" side="ONE" value="246.29130299728737" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4011-4021 2 P" type="ACTIVE_POWER" side="TWO" value="862.637803031701" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4011-4021 2 Q" type="REACTIVE_POWER" side="TWO" value="-7.913414995624997" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4011-4022">
+        <m:measurements>
+            <m:measurement id="L4011-4022 1 P" type="ACTIVE_POWER" side="ONE" value="593.9214079392818" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4011-4022 1 Q" type="REACTIVE_POWER" side="ONE" value="17.326446357572166" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4011-4022 2 P" type="ACTIVE_POWER" side="TWO" value="-580.1777917907127" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4011-4022 2 Q" type="REACTIVE_POWER" side="TWO" value="-2.100219512123508" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4011-4071">
+        <m:measurements>
+            <m:measurement id="L4011-4071 1 P" type="ACTIVE_POWER" side="ONE" value="112.17476663163453" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4011-4071 1 Q" type="REACTIVE_POWER" side="ONE" value="-26.52741144797051" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4011-4071 2 P" type="ACTIVE_POWER" side="TWO" value="-9998.0" standardDeviation="25.0" valid="false">
+                <m:property name="validity" value="1"/>
+            </m:measurement>
+            <m:measurement id="L4011-4071 2 Q" type="REACTIVE_POWER" side="TWO" value="-117.6491560245751" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4012-4022">
+        <m:measurements>
+            <m:measurement id="L4012-4022 2 P" type="ACTIVE_POWER" side="TWO" value="-9998.0" standardDeviation="25.0" valid="false">
+                <m:property name="validity" value="1"/>
+            </m:measurement>
+            <m:measurement id="L4012-4022 2 Q" type="REACTIVE_POWER" side="TWO" value="55.926695581656325" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4012-4071">
+        <m:measurements>
+            <m:measurement id="L4012-4071 1 P" type="ACTIVE_POWER" side="ONE" value="25.721408192170585" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4012-4071 1 Q" type="REACTIVE_POWER" side="ONE" value="-32.558220307398926" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4021-4032">
+        <m:measurements>
+            <m:measurement id="L4021-4032 1 P" type="ACTIVE_POWER" side="ONE" value="-397.5125229593778" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4021-4032 1 Q" type="REACTIVE_POWER" side="ONE" value="3.1355734862977704" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4021-4032 2 P" type="ACTIVE_POWER" side="TWO" value="403.43544459792344" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4021-4032 2 Q" type="REACTIVE_POWER" side="TWO" value="-76.01370684320325" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4021-4042">
+        <m:measurements>
+            <m:measurement id="L4021-4042 1 P" type="ACTIVE_POWER" side="ONE" value="-625.6752391658663" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4021-4042 1 Q" type="REACTIVE_POWER" side="ONE" value="55.25419170856587" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4021-4042 2 P" type="ACTIVE_POWER" side="TWO" value="666.063485541913" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4021-4042 2 Q" type="REACTIVE_POWER" side="TWO" value="-141.10378808386096" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4022-4031a">
+        <m:measurements>
+            <m:measurement id="L4022-4031a 1 P" type="ACTIVE_POWER" side="ONE" value="-790.1124883488176" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4022-4031a 1 Q" type="REACTIVE_POWER" side="ONE" value="257.96410667570757" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4022-4031a 2 P" type="ACTIVE_POWER" side="TWO" value="817.2241755564294" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4022-4031a 2 Q" type="REACTIVE_POWER" side="TWO" value="-110.81009534506123" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4022-4031b">
+        <m:measurements>
+            <m:measurement id="L4022-4031b 1 P" type="ACTIVE_POWER" side="ONE" value="-790.1124883488176" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4022-4031b 1 Q" type="REACTIVE_POWER" side="ONE" value="257.96410667570757" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4022-4031b 2 P" type="ACTIVE_POWER" side="TWO" value="817.2241755564294" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4022-4031b 2 Q" type="REACTIVE_POWER" side="TWO" value="-110.81009534506123" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4031-4032">
+        <m:measurements>
+            <m:measurement id="L4031-4032 1 P" type="ACTIVE_POWER" side="ONE" value="-935.5825566602105" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4031-4032 1 Q" type="REACTIVE_POWER" side="ONE" value="245.17297603111464" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4031-4032 2 P" type="ACTIVE_POWER" side="TWO" value="944.1669640774613" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4031-4032 2 Q" type="REACTIVE_POWER" side="TWO" value="-192.11166916344072" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4031-4041a">
+        <m:measurements>
+            <m:measurement id="L4031-4041a 1 P" type="ACTIVE_POWER" side="ONE" value="689.8995674439251" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4031-4041a 1 Q" type="REACTIVE_POWER" side="ONE" value="-177.62905804776668" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4031-4041a 2 P" type="ACTIVE_POWER" side="TWO" value="-663.1888735171659" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4031-4041a 2 Q" type="REACTIVE_POWER" side="TWO" value="94.58322962430773" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4031-4041b">
+        <m:measurements>
+            <m:measurement id="L4031-4041b 1 P" type="ACTIVE_POWER" side="ONE" value="689.8995674439251" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4031-4041b 1 Q" type="REACTIVE_POWER" side="ONE" value="-177.62905804776668" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4031-4041b 2 P" type="ACTIVE_POWER" side="TWO" value="-663.1888735171659" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4031-4041b 2 Q" type="REACTIVE_POWER" side="TWO" value="94.58322962430773" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4032-4042">
+        <m:measurements>
+            <m:measurement id="L4032-4042 1 P" type="ACTIVE_POWER" side="ONE" value="591.3930955087092" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4032-4042 1 Q" type="REACTIVE_POWER" side="ONE" value="-174.31063865728876" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4032-4042 2 P" type="ACTIVE_POWER" side="TWO" value="-559.206254193898" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4032-4042 2 Q" type="REACTIVE_POWER" side="TWO" value="84.3107102744481" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4032-4044">
+        <m:measurements>
+            <m:measurement id="L4032-4044 1 P" type="ACTIVE_POWER" side="ONE" value="741.6952445173428" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4032-4044 1 Q" type="REACTIVE_POWER" side="ONE" value="-73.98714132409027" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4032-4044 2 P" type="ACTIVE_POWER" side="TWO" value="-711.4922115078544" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4032-4044 2 Q" type="REACTIVE_POWER" side="TWO" value="64.36098750627526" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4041-4044">
+        <m:measurements>
+            <m:measurement id="L4041-4044 1 P" type="ACTIVE_POWER" side="ONE" value="631.1289973003578" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4041-4044 1 Q" type="REACTIVE_POWER" side="ONE" value="-19.13106050533552" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4041-4044 2 P" type="ACTIVE_POWER" side="TWO" value="-620.2756968153493" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4041-4044 2 Q" type="REACTIVE_POWER" side="TWO" value="29.41658083477609" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4041-4061">
+        <m:measurements>
+            <m:measurement id="L4041-4061 1 P" type="ACTIVE_POWER" side="ONE" value="155.26202984772817" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4041-4061 1 Q" type="REACTIVE_POWER" side="ONE" value="-59.96333556450688" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4042-4043">
+        <m:measurements>
+            <m:measurement id="L4042-4043 1 P" type="ACTIVE_POWER" side="ONE" value="768.453036111832" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4042-4043 1 Q" type="REACTIVE_POWER" side="ONE" value="-47.35650924540707" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4042-4043 2 P" type="ACTIVE_POWER" side="TWO" value="-757.5840567652227" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4042-4043 2 Q" type="REACTIVE_POWER" side="TWO" value="75.0662780078612" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4042-4044">
+        <m:measurements>
+            <m:measurement id="L4042-4044 1 P" type="ACTIVE_POWER" side="ONE" value="646.4355008267643" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4042-4044 1 Q" type="REACTIVE_POWER" side="ONE" value="-40.66834145509506" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4042-4044 2 P" type="ACTIVE_POWER" side="TWO" value="-638.7482602505225" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4042-4044 2 Q" type="REACTIVE_POWER" side="TWO" value="52.708127613961" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4043-4044">
+        <m:measurements>
+            <m:measurement id="L4043-4044 1 P" type="ACTIVE_POWER" side="ONE" value="131.31784090331035" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4043-4044 1 Q" type="REACTIVE_POWER" side="ONE" value="-54.12849707523508" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4043-4044 2 P" type="ACTIVE_POWER" side="TWO" value="-131.14408302802417" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4043-4044 2 Q" type="REACTIVE_POWER" side="TWO" value="23.362216551483503" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4043-4046">
+        <m:measurements>
+            <m:measurement id="L4043-4046 1 P" type="ACTIVE_POWER" side="ONE" value="-111.99097434945018" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4043-4046 1 Q" type="REACTIVE_POWER" side="ONE" value="-17.27831828519932" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4043-4046 2 P" type="ACTIVE_POWER" side="TWO" value="112.10791717670755" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4043-4046 2 Q" type="REACTIVE_POWER" side="TWO" value="-13.939834558916253" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4043-4047">
+        <m:measurements>
+            <m:measurement id="L4043-4047 1 P" type="ACTIVE_POWER" side="ONE" value="-385.82628851413034" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4043-4047 1 Q" type="REACTIVE_POWER" side="ONE" value="-95.04044112195153" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4043-4047 2 P" type="ACTIVE_POWER" side="TWO" value="388.6689292723936" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4043-4047 2 Q" type="REACTIVE_POWER" side="TWO" value="57.76706908757582" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4044-4045a">
+        <m:measurements>
+            <m:measurement id="L4044-4045a 1 P" type="ACTIVE_POWER" side="ONE" value="-430.0673437714355" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4044-4045a 1 Q" type="REACTIVE_POWER" side="ONE" value="100.93948954712717" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4044-4045a 2 P" type="ACTIVE_POWER" side="TWO" value="433.72614392331076" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4044-4045a 2 Q" type="REACTIVE_POWER" side="TWO" value="-129.84160678869932" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4044-4045b">
+        <m:measurements>
+            <m:measurement id="L4044-4045b 1 P" type="ACTIVE_POWER" side="ONE" value="-430.0673437714355" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4044-4045b 1 Q" type="REACTIVE_POWER" side="ONE" value="100.93948954712717" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4044-4045b 2 P" type="ACTIVE_POWER" side="TWO" value="433.72614392331076" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4044-4045b 2 Q" type="REACTIVE_POWER" side="TWO" value="-129.84160678869932" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4045-4051a">
+        <m:measurements>
+            <m:measurement id="L4045-4051a 1 P" type="ACTIVE_POWER" side="ONE" value="100.42193178591113" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4045-4051a 1 Q" type="REACTIVE_POWER" side="ONE" value="-107.97866494110224" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4045-4051b">
+        <m:measurements>
+            <m:measurement id="L4045-4051b 2 P" type="ACTIVE_POWER" side="TWO" value="100.42193178591113" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4045-4051b 2 Q" type="REACTIVE_POWER" side="TWO" value="-107.97866494110224" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4045-4051b 1 P" type="ACTIVE_POWER" side="ONE" value="-99.99668444174918" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4045-4051b 1 Q" type="REACTIVE_POWER" side="ONE" value="-22.648138892440763" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4045-4062">
+        <m:measurements>
+            <m:measurement id="L4045-4062 1 P" type="ACTIVE_POWER" side="ONE" value="-336.6298740761791" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4045-4062 1 Q" type="REACTIVE_POWER" side="ONE" value="-45.893066584078426" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4045-4062 2 P" type="ACTIVE_POWER" side="TWO" value="348.61850341964316" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4045-4062 2 Q" type="REACTIVE_POWER" side="TWO" value="-133.595121919191" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4046-4047">
+        <m:measurements>
+            <m:measurement id="L4046-4047 1 P" type="ACTIVE_POWER" side="ONE" value="-588.0010733656337" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4046-4047 1 Q" type="REACTIVE_POWER" side="ONE" value="-125.5422275627399" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4046-4047 2 P" type="ACTIVE_POWER" side="TWO" value="591.3156363404563" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4046-4047 2 Q" type="REACTIVE_POWER" side="TWO" value="120.66815752183717" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4061-4062">
+        <m:measurements>
+            <m:measurement id="L4061-4062 2 P" type="ACTIVE_POWER" side="TWO" value="348.3102687621146" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4061-4062 2 Q" type="REACTIVE_POWER" side="TWO" value="34.019191450689526" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4062-4063a">
+        <m:measurements>
+            <m:measurement id="L4062-4063a 2 P" type="ACTIVE_POWER" side="TWO" value="-233.4791782667632" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4062-4063a 2 Q" type="REACTIVE_POWER" side="TWO" value="-10.55566264108205" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4062-4063b">
+        <m:measurements>
+            <m:measurement id="L4062-4063b 2 P" type="ACTIVE_POWER" side="TWO" value="-233.4791782667632" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4062-4063b 2 Q" type="REACTIVE_POWER" side="TWO" value="-10.55566264108205" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4071-4072a">
+        <m:measurements>
+            <m:measurement id="L4071-4072a 1 P" type="ACTIVE_POWER" side="ONE" value="-68.94155609353673" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4071-4072a 1 Q" type="REACTIVE_POWER" side="ONE" value="-194.39791175427362" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="L4071-4072b">
+        <m:measurements>
+            <m:measurement id="L4071-4072b 1 P" type="ACTIVE_POWER" side="ONE" value="-68.94155609353673" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="L4071-4072b 1 Q" type="REACTIVE_POWER" side="ONE" value="-194.39791175427362" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1011-4011">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="0" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr1011-4011 P" type="ACTIVE_POWER" side="TWO" value="224.07350840231413" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr1011-4011 Q" type="REACTIVE_POWER" side="TWO" value="-190.4095963366002" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr11-1011">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="24" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr11-1011 P" type="ACTIVE_POWER" side="TWO" value="-199.9938444030931" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr11-1011 Q" type="REACTIVE_POWER" side="TWO" value="-68.79587818563098" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr4011-g9">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr4011-g9 P" type="ACTIVE_POWER" side="TWO" value="668.499762405652" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr4011-g9 Q" type="REACTIVE_POWER" side="TWO" value="201.5417413501598" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1012-4012">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="0" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr1012-4012 P" type="ACTIVE_POWER" side="TWO" value="609.4138036201457" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr1012-4012 Q" type="REACTIVE_POWER" side="TWO" value="-173.40955211863954" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1012-g1">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="5" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr1012-g1 P" type="ACTIVE_POWER" side="TWO" value="599.9999450270572" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr1012-g1 Q" type="REACTIVE_POWER" side="TWO" value="58.474339733173174" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr12-1012">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="25" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr4012-g10">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr4012-g10 P" type="ACTIVE_POWER" side="TWO" value="599.999865662083" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr4012-g10 Q" type="REACTIVE_POWER" side="TWO" value="255.8755934874427" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1013-g2">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="5" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr13-1013">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="24" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr13-1013 P" type="ACTIVE_POWER" side="TWO" value="-100.00298733260522" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr13-1013 Q" type="REACTIVE_POWER" side="TWO" value="-34.40169765540275" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1014-g3">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="5" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr1014-g3 P" type="ACTIVE_POWER" side="TWO" value="549.9999908109911" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr1014-g3 Q" type="REACTIVE_POWER" side="TWO" value="20.96468716168434" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1021-g4">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="5" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1022-4022">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="3" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr1022-4022 P" type="ACTIVE_POWER" side="TWO" value="297.4104157656113" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr1022-4022 Q" type="REACTIVE_POWER" side="TWO" value="-155.56206147533612" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1022-g5">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr1022-g5 P" type="ACTIVE_POWER" side="TWO" value="199.99948005478748" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr1022-g5 Q" type="REACTIVE_POWER" side="TWO" value="60.21711194360212" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr22-1022">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="24" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1-1041">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="20" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1042-g6">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr2-1042">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="20" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr2-1042 P" type="ACTIVE_POWER" side="TWO" value="-330.02487785749423" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr2-1042 Q" type="REACTIVE_POWER" side="TWO" value="-71.01120316866378" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1043-g7">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr1043-g7 P" type="ACTIVE_POWER" side="TWO" value="179.99716970591388" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr1043-g7 Q" type="REACTIVE_POWER" side="TWO" value="60.517018048503644" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr3-1043">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="21" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr3-1043 P" type="ACTIVE_POWER" side="TWO" value="-259.9888769833825" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr3-1043 Q" type="REACTIVE_POWER" side="TWO" value="-83.84082644947041" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1044-4044a">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="8" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr1044-4044a P" type="ACTIVE_POWER" side="TWO" value="-616.8283300335636" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr1044-4044a Q" type="REACTIVE_POWER" side="TWO" value="-7.365557038580073" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1044-4044b">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="8" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr1044-4044b P" type="ACTIVE_POWER" side="TWO" value="-616.8283300335636" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr1044-4044b Q" type="REACTIVE_POWER" side="TWO" value="-7.365557038580073" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr4-1044">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="19" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1045-4045a">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="9" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr1045-4045a P" type="ACTIVE_POWER" side="TWO" value="-497.9581936595091" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr1045-4045a Q" type="REACTIVE_POWER" side="TWO" value="-5.725428268879685" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr1045-4045b">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="9" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr1045-4045b P" type="ACTIVE_POWER" side="TWO" value="-497.9581936595091" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr1045-4045b Q" type="REACTIVE_POWER" side="TWO" value="-5.725428268879685" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr5-1045">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="20" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr2031-4031">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="0" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr2031-4031 P" type="ACTIVE_POWER" side="TWO" value="433.7311029410615" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr2031-4031 Q" type="REACTIVE_POWER" side="TWO" value="-64.57649357742893" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr31-2031">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="21" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr4031-g12">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr2032-g8">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr32-2032">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="26" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr4021-g11">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr4021-g11 P" type="ACTIVE_POWER" side="TWO" value="249.99858116830592" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr4021-g11 Q" type="REACTIVE_POWER" side="TWO" value="60.918005270253026" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr4041-g13">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr4041-g13 P" type="ACTIVE_POWER" side="TWO" value="3.346375784121574e-08" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr4041-g13 Q" type="REACTIVE_POWER" side="TWO" value="50.351589200411205" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr41-4041">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="24" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr41-4041 P" type="ACTIVE_POWER" side="TWO" value="-539.9910992208041" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr41-4041 Q" type="REACTIVE_POWER" side="TWO" value="-131.3995694546109" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr4042-g14">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr4042-g14 P" type="ACTIVE_POWER" side="TWO" value="629.9961077608082" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr4042-g14 Q" type="REACTIVE_POWER" side="TWO" value="296.2010155971142" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr42-4042">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="23" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr43-4043">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="22" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr43-4043 P" type="ACTIVE_POWER" side="TWO" value="-899.9826414593542" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr43-4043 Q" type="REACTIVE_POWER" side="TWO" value="-254.59824835990884" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr46-4046">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="22" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr4047-g15">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr4047-g15 P" type="ACTIVE_POWER" side="TWO" value="1079.997806581472" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr4047-g15 Q" type="REACTIVE_POWER" side="TWO" value="9998.0" standardDeviation="25.0" valid="false">
+                <m:property name="validity" value="1"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr47-4047">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="24" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr4051-g16">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr4051-g16 P" type="ACTIVE_POWER" side="TWO" value="599.9981330318119" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr4051-g16 Q" type="REACTIVE_POWER" side="TWO" value="222.809919095076" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr51-4051">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="25" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr51-4051 P" type="ACTIVE_POWER" side="TWO" value="-799.9925456189911" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr51-4051 Q" type="REACTIVE_POWER" side="TWO" value="-258.1992884297856" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr61-4061">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="23" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr4061-g17">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr62-4062">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="24" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="Tr4063-g18">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr4063-g18 P" type="ACTIVE_POWER" side="TWO" value="1059.9998037404798" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr4063-g18 Q" type="REACTIVE_POWER" side="TWO" value="293.549853178834" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr63-4063">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="23" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr63-4063 P" type="ACTIVE_POWER" side="TWO" value="-590.023636606687" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr63-4063 Q" type="REACTIVE_POWER" side="TWO" value="-264.6209435643409" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr4071-g19">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr4071-g19 P" type="ACTIVE_POWER" side="TWO" value="299.9999915124177" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr4071-g19 Q" type="REACTIVE_POWER" side="TWO" value="121.28411491247763" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr71-4071">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="23" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr71-4071 P" type="ACTIVE_POWER" side="TWO" value="-299.98697298218013" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr71-4071 Q" type="REACTIVE_POWER" side="TWO" value="-83.79289733876647" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr4072-g20">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="10" valid="true"/>
+        </dm:discreteMeasurements>
+        <m:measurements>
+            <m:measurement id="Tr4072-g20 P" type="ACTIVE_POWER" side="TWO" value="2138.1999487943726" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="Tr4072-g20 Q" type="REACTIVE_POWER" side="TWO" value="377.5220447903893" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="Tr72-4072">
+        <dm:discreteMeasurements>
+            <dm:discreteMeasurement type="TAP_POSITION" tapChanger="RATIO_TAP_CHANGER" valueType="INT" value="25" valid="true"/>
+        </dm:discreteMeasurements>
+    </iidm:extension>
+    <iidm:extension id="g09">
+        <m:measurements>
+            <m:measurement id="g09 P" type="ACTIVE_POWER" value="-668.5" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g09 Q" type="REACTIVE_POWER" value="-201.5417413501598" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g01">
+        <m:measurements>
+            <m:measurement id="g01 P" type="ACTIVE_POWER" value="-600.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g01 Q" type="REACTIVE_POWER" value="-58.474339733173174" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g10">
+        <m:measurements>
+            <m:measurement id="g10 P" type="ACTIVE_POWER" value="-600.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g10 Q" type="REACTIVE_POWER" value="-255.8755934874427" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g02">
+        <m:measurements>
+            <m:measurement id="g02 P" type="ACTIVE_POWER" value="-300.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g02 Q" type="REACTIVE_POWER" value="-17.297297288513807" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g03">
+        <m:measurements>
+            <m:measurement id="g03 P" type="ACTIVE_POWER" value="-9998.0" standardDeviation="25.0" valid="false">
+                <m:property name="validity" value="1"/>
+            </m:measurement>
+            <m:measurement id="g03 Q" type="REACTIVE_POWER" value="-20.96468716168434" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g04">
+        <m:measurements>
+            <m:measurement id="g04 P" type="ACTIVE_POWER" value="-400.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g04 Q" type="REACTIVE_POWER" value="-30.45798450218542" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g05">
+        <m:measurements>
+            <m:measurement id="g05 P" type="ACTIVE_POWER" value="-200.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g05 Q" type="REACTIVE_POWER" value="-60.21711194360212" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g06">
+        <m:measurements>
+            <m:measurement id="g06 P" type="ACTIVE_POWER" value="-360.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g06 Q" type="REACTIVE_POWER" value="-138.64509146462257" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g07">
+        <m:measurements>
+            <m:measurement id="g07 P" type="ACTIVE_POWER" value="-180.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g07 Q" type="REACTIVE_POWER" value="-60.517018048503644" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g12">
+        <m:measurements>
+            <m:measurement id="g12 P" type="ACTIVE_POWER" value="-310.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g12 Q" type="REACTIVE_POWER" value="-98.5557617421222" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g08">
+        <m:measurements>
+            <m:measurement id="g08 P" type="ACTIVE_POWER" value="-750.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g08 Q" type="REACTIVE_POWER" value="-232.73778825937222" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g11">
+        <m:measurements>
+            <m:measurement id="g11 P" type="ACTIVE_POWER" value="-250.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g11 Q" type="REACTIVE_POWER" value="-9998.0" standardDeviation="25.0" valid="false">
+                <m:property name="validity" value="1"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g14">
+        <m:measurements>
+            <m:measurement id="g14 P" type="ACTIVE_POWER" value="-630.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g14 Q" type="REACTIVE_POWER" value="-296.2010155971142" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g15">
+        <m:measurements>
+            <m:measurement id="g15 P" type="ACTIVE_POWER" value="-1080.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g15 Q" type="REACTIVE_POWER" value="-378.21881692638357" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g16">
+        <m:measurements>
+            <m:measurement id="g16 P" type="ACTIVE_POWER" value="-600.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g16 Q" type="REACTIVE_POWER" value="-222.809919095076" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g17">
+        <m:measurements>
+            <m:measurement id="g17 P" type="ACTIVE_POWER" value="-530.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g17 Q" type="REACTIVE_POWER" value="-48.831928075237954" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g18">
+        <m:measurements>
+            <m:measurement id="g18 P" type="ACTIVE_POWER" value="-1060.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g18 Q" type="REACTIVE_POWER" value="-293.549853178834" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g19">
+        <m:measurements>
+            <m:measurement id="g19 P" type="ACTIVE_POWER" value="-300.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g19 Q" type="REACTIVE_POWER" value="-121.28411491247763" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="g20">
+        <m:measurements>
+            <m:measurement id="g20 P" type="ACTIVE_POWER" value="-2138.199951171875" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="g20 Q" type="REACTIVE_POWER" value="-377.5220447903893" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="11_1">
+        <m:measurements>
+            <m:measurement id="11_1 P" type="ACTIVE_POWER" value="199.99400329589844" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="11_1 Q" type="REACTIVE_POWER" value="68.7958984375" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="12_1">
+        <m:measurements>
+            <m:measurement id="12_1 P" type="ACTIVE_POWER" value="300.00201416015625" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="12_1 Q" type="REACTIVE_POWER" value="83.80120086669922" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="13_1">
+        <m:measurements>
+            <m:measurement id="13_1 P" type="ACTIVE_POWER" value="100.00299835205078" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="13_1 Q" type="REACTIVE_POWER" value="34.40169906616211" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="22_1">
+        <m:measurements>
+            <m:measurement id="22_1 P" type="ACTIVE_POWER" value="280.0119934082031" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="22_1 Q" type="REACTIVE_POWER" value="79.90679931640625" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="01_1">
+        <m:measurements>
+            <m:measurement id="01_1 P" type="ACTIVE_POWER" value="600.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="01_1 Q" type="REACTIVE_POWER" value="148.1999969482422" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="02_1">
+        <m:measurements>
+            <m:measurement id="02_1 P" type="ACTIVE_POWER" value="330.0260009765625" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="02_1 Q" type="REACTIVE_POWER" value="71.01129913330078" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="03_1">
+        <m:measurements>
+            <m:measurement id="03_1 P" type="ACTIVE_POWER" value="260.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="03_1 Q" type="REACTIVE_POWER" value="83.84239959716797" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="04_1">
+        <m:measurements>
+            <m:measurement id="04_1 P" type="ACTIVE_POWER" value="840.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="04_1 Q" type="REACTIVE_POWER" value="252.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="05_1">
+        <m:measurements>
+            <m:measurement id="05_1 P" type="ACTIVE_POWER" value="720.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="05_1 Q" type="REACTIVE_POWER" value="190.39999389648438" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="31_1">
+        <m:measurements>
+            <m:measurement id="31_1 P" type="ACTIVE_POWER" value="100.00900268554688" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="31_1 Q" type="REACTIVE_POWER" value="24.704200744628906" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="32_1">
+        <m:measurements>
+            <m:measurement id="32_1 P" type="ACTIVE_POWER" value="199.9969940185547" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="32_1 Q" type="REACTIVE_POWER" value="39.5989990234375" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="41_1">
+        <m:measurements>
+            <m:measurement id="41_1 P" type="ACTIVE_POWER" value="540.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="41_1 Q" type="REACTIVE_POWER" value="131.39999389648438" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="42_1">
+        <m:measurements>
+            <m:measurement id="42_1 P" type="ACTIVE_POWER" value="400.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="42_1 Q" type="REACTIVE_POWER" value="127.4000015258789" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="43_1">
+        <m:measurements>
+            <m:measurement id="43_1 P" type="ACTIVE_POWER" value="900.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="43_1 Q" type="REACTIVE_POWER" value="254.60000610351562" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="46_1">
+        <m:measurements>
+            <m:measurement id="46_1 P" type="ACTIVE_POWER" value="700.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="46_1 Q" type="REACTIVE_POWER" value="211.8000030517578" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="47_1">
+        <m:measurements>
+            <m:measurement id="47_1 P" type="ACTIVE_POWER" value="100.01100158691406" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="47_1 Q" type="REACTIVE_POWER" value="44.0099983215332" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="51_1">
+        <m:measurements>
+            <m:measurement id="51_1 P" type="ACTIVE_POWER" value="800.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="51_1 Q" type="REACTIVE_POWER" value="258.20001220703125" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="61_1">
+        <m:measurements>
+            <m:measurement id="61_1 P" type="ACTIVE_POWER" value="500.0" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="61_1 Q" type="REACTIVE_POWER" value="122.5" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="62_1">
+        <m:measurements>
+            <m:measurement id="62_1 P" type="ACTIVE_POWER" value="300.02899169921875" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="62_1 Q" type="REACTIVE_POWER" value="83.81610107421875" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="63_1">
+        <m:measurements>
+            <m:measurement id="63_1 P" type="ACTIVE_POWER" value="9998.0" standardDeviation="25.0" valid="false">
+                <m:property name="validity" value="1"/>
+            </m:measurement>
+            <m:measurement id="63_1 Q" type="REACTIVE_POWER" value="264.6210021972656" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="71_1">
+        <m:measurements>
+            <m:measurement id="71_1 P" type="ACTIVE_POWER" value="299.98699951171875" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="71_1 Q" type="REACTIVE_POWER" value="83.79290008544922" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="72_1">
+        <m:measurements>
+            <m:measurement id="72_1 P" type="ACTIVE_POWER" value="2000.010009765625" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+            <m:measurement id="72_1 Q" type="REACTIVE_POWER" value="396.10198974609375" standardDeviation="25.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="4011_401">
+        <m:measurements>
+            <m:measurement id="4011_401 U" type="VOLTAGE" value="408.96314289775376" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="B11___21">
+        <m:measurements>
+            <m:measurement id="B11___21 U" type="VOLTAGE" value="20.050576499957536" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="BG09__11">
+        <m:measurements>
+            <m:measurement id="BG09__11 U" type="VOLTAGE" value="14.981999397277832" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="BG01__11">
+        <m:measurements>
+            <m:measurement id="BG01__11 U" type="VOLTAGE" value="16.025999069213867" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="BG10__11">
+        <m:measurements>
+            <m:measurement id="BG10__11 U" type="VOLTAGE" value="15.235500335693361" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="1013_131">
+        <m:measurements>
+            <m:measurement id="1013_131 U" type="VOLTAGE" value="137.123791330437" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="B13___21">
+        <m:measurements>
+            <m:measurement id="B13___21 U" type="VOLTAGE" value="19.914207183311007" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="1014_131">
+        <m:measurements>
+            <m:measurement id="1014_131 U" type="VOLTAGE" value="137.94386659758214" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="BG03__11">
+        <m:measurements>
+            <m:measurement id="BG03__11 U" type="VOLTAGE" value="15.892499923706055" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="1022_131">
+        <m:measurements>
+            <m:measurement id="1022_131 U" type="VOLTAGE" value="136.65175243829256" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="4022_401">
+        <m:measurements>
+            <m:measurement id="4022_401 U" type="VOLTAGE" value="397.8413179201681" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="BG05__11">
+        <m:measurements>
+            <m:measurement id="BG05__11 U" type="VOLTAGE" value="15.440999984741211" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="1042_131">
+        <m:measurements>
+            <m:measurement id="1042_131 U" type="VOLTAGE" value="131.8810200685771" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="B02___21">
+        <m:measurements>
+            <m:measurement id="B02___21 U" type="VOLTAGE" value="20.02318141080265" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="1043_131">
+        <m:measurements>
+            <m:measurement id="1043_131 U" type="VOLTAGE" value="0.0" standardDeviation="5.0" valid="false">
+                <m:property name="validity" value="1"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="B03___21">
+        <m:measurements>
+            <m:measurement id="B03___21 U" type="VOLTAGE" value="19.946733547081102" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="BG07__11">
+        <m:measurements>
+            <m:measurement id="BG07__11 U" type="VOLTAGE" value="15.211499214172363" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="4044_401">
+        <m:measurements>
+            <m:measurement id="4044_401 U" type="VOLTAGE" value="415.75053537523814" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="4045_401">
+        <m:measurements>
+            <m:measurement id="4045_401 U" type="VOLTAGE" value="421.30413097241967" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="2031_221">
+        <m:measurements>
+            <m:measurement id="2031_221 U" type="VOLTAGE" value="226.11677937387483" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="4031_401">
+        <m:measurements>
+            <m:measurement id="4031_401 U" type="VOLTAGE" value="414.63247859513615" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="4021_401">
+        <m:measurements>
+            <m:measurement id="4021_401 U" type="VOLTAGE" value="419.4962150979246" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="BG11__11">
+        <m:measurements>
+            <m:measurement id="BG11__11 U" type="VOLTAGE" value="15.316498756408691" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="4032_401">
+        <m:measurements>
+            <m:measurement id="4032_401 U" type="VOLTAGE" value="419.42230710434825" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="4041_401">
+        <m:measurements>
+            <m:measurement id="4041_401 U" type="VOLTAGE" value="420.2085913727484" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="B41___21">
+        <m:measurements>
+            <m:measurement id="B41___21 U" type="VOLTAGE" value="19.93325964855693" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="BG13__11">
+        <m:measurements>
+            <m:measurement id="BG13__11 U" type="VOLTAGE" value="15.255000114440918" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="4042_401">
+        <m:measurements>
+            <m:measurement id="4042_401 U" type="VOLTAGE" value="417.1088777579822" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="BG14__11">
+        <m:measurements>
+            <m:measurement id="BG14__11 U" type="VOLTAGE" value="15.680998802185059" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="4043_401">
+        <m:measurements>
+            <m:measurement id="4043_401 U" type="VOLTAGE" value="414.761807615245" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="B43___21">
+        <m:measurements>
+            <m:measurement id="B43___21 U" type="VOLTAGE" value="20.024372009932954" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="4046_401">
+        <m:measurements>
+            <m:measurement id="4046_401 U" type="VOLTAGE" value="414.2641197454092" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="4047_401">
+        <m:measurements>
+            <m:measurement id="4047_401 U" type="VOLTAGE" value="423.6034965232206" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="BG15__11">
+        <m:measurements>
+            <m:measurement id="BG15__11 U" type="VOLTAGE" value="15.68249797821045" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="B51___21">
+        <m:measurements>
+            <m:measurement id="B51___21 U" type="VOLTAGE" value="19.95437442146593" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="BG16__11">
+        <m:measurements>
+            <m:measurement id="BG16__11 U" type="VOLTAGE" value="15.796499252319334" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="4062_401">
+        <m:measurements>
+            <m:measurement id="4062_401 U" type="VOLTAGE" value="422.3981582443429" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="B63___21">
+        <m:measurements>
+            <m:measurement id="B63___21 U" type="VOLTAGE" value="19.98365470969673" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="BG18__11">
+        <m:measurements>
+            <m:measurement id="BG18__11 U" type="VOLTAGE" value="15.460500717163084" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="4071_401">
+        <m:measurements>
+            <m:measurement id="4071_401 U" type="VOLTAGE" value="419.3721110240031" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="B71___21">
+        <m:measurements>
+            <m:measurement id="B71___21 U" type="VOLTAGE" value="0.0" standardDeviation="5.0" valid="false">
+                <m:property name="validity" value="1"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="BG19__11">
+        <m:measurements>
+            <m:measurement id="BG19__11 U" type="VOLTAGE" value="15.449999809265137" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="BG20__11">
+        <m:measurements>
+            <m:measurement id="BG20__11 U" type="VOLTAGE" value="15.277500152587892" standardDeviation="5.0" valid="true">
+                <m:property name="validity" value="0"/>
+            </m:measurement>
+        </m:measurements>
+    </iidm:extension>
+    <iidm:extension id="1042_131">
+        <m:measurements>
+            <m:measurement id="NETWORK_1042_131_U_value" type="VOLTAGE" value="131.8810200685771" standardDeviation="5.0" valid="true"/>
+        </m:measurements>
+    </iidm:extension>
+
+<!-- ===== END TELEMESURES ===== -->
 </iidm:network>
