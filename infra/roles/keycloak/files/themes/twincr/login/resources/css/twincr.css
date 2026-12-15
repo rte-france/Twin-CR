@@ -1,0 +1,268 @@
+/*
+Copyright (c) 2026, RTE (https://www.rte-france.com)
+See AUTHORS.md
+SPDX-License-Identifier: MPL-2.0
+This file is part of Twin-CR, a platform for real-time cyber-physical
+co-simulation of power systems.
+*/
+
+/* Zed-style login: near-black, 1px borders, flat surfaces, mono labels, one blue accent.
+   CSS-only on top of keycloak.v2 (PatternFly v5), so every login page gets it. */
+
+:root {
+    --z-bg: #0a0a0b;
+    --z-grid: #151517;
+    --z-surface: #101012;
+    --z-border: #26262b;
+    --z-border-strong: #3b3b43;
+    --z-text: #f4f4f5;
+    --z-muted: #8e8e98;
+    --z-accent: #084ccf;
+    --z-accent-hover: #0b5ae8;
+    --z-link: #7aa7ff;
+    --z-danger: #ef4444;
+    --z-mono: ui-monospace, "JetBrains Mono", "IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace;
+    --z-sans: "IBM Plex Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+    /* PatternFly globals */
+    --pf-v5-global--BackgroundColor--100: var(--z-surface);
+    --pf-v5-global--BackgroundColor--200: var(--z-bg);
+    --pf-v5-global--BackgroundColor--400: var(--z-bg);
+    --pf-v5-global--BackgroundColor--light-100: var(--z-surface);
+    --pf-v5-global--Color--100: var(--z-text);
+    --pf-v5-global--Color--200: var(--z-muted);
+    --pf-v5-global--Color--dark-100: var(--z-text);
+    --pf-v5-global--Color--dark-200: var(--z-muted);
+    --pf-v5-global--BorderColor--100: var(--z-border);
+    --pf-v5-global--BorderColor--200: var(--z-border);
+    --pf-v5-global--BorderColor--300: var(--z-border);
+    --pf-v5-global--BorderColor--400: var(--z-border);
+    --pf-v5-global--primary-color--100: var(--z-accent);
+    --pf-v5-global--primary-color--200: var(--z-accent-hover);
+    --pf-v5-global--primary-color--dark-100: var(--z-accent);
+    --pf-v5-global--link--Color: var(--z-link);
+    --pf-v5-global--link--Color--hover: #a6c3ff;
+    --pf-v5-global--danger-color--100: var(--z-danger);
+    --pf-v5-global--danger-color--200: #f87171;
+    --pf-v5-global--FontFamily--text: var(--z-sans);
+    --pf-v5-global--FontFamily--heading: var(--z-sans);
+    --pf-v5-global--FontFamily--monospace: var(--z-mono);
+    --pf-v5-global--BorderRadius--sm: 4px;
+    --pf-v5-global--BoxShadow--md: none;
+    --pf-v5-global--BoxShadow--lg: none;
+    --pf-v5-global--BoxShadow--xl: none;
+    --pf-v5-global--icon--Color--light: var(--z-muted);
+    --pf-v5-global--icon--Color--dark: var(--z-text);
+
+    --keycloak-card-top-color: transparent;
+}
+
+/* ---- Window: black, faint grid, soft blue glow top ---- */
+.login-pf body {
+    background:
+        radial-gradient(60rem 30rem at 50% -10%, rgba(8, 76, 207, 0.22), transparent 70%),
+        linear-gradient(var(--z-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--z-grid) 1px, transparent 1px),
+        var(--z-bg);
+    background-size: auto, 32px 32px, 32px 32px, auto;
+    color: var(--z-text);
+    font-family: var(--z-sans);
+    -webkit-font-smoothing: antialiased;
+}
+
+.pf-v5-c-login {
+    min-height: 100vh;
+    align-items: center;
+}
+
+.pf-v5-c-login__container {
+    /* keycloak.v2's styles.css is replaced by this file, so restore its stacked layout */
+    grid-template-columns: 24rem;
+    grid-template-areas: "header" "main";
+    --pf-v5-c-login__container--PaddingLeft: 1rem;
+    --pf-v5-c-login__container--PaddingRight: 1rem;
+}
+
+/* ---- Brand: small mono eyebrow with an accent marker ---- */
+.pf-v5-c-login__header {
+    --pf-v5-c-login__header--xl--MarginTop: 0;
+    --pf-v5-c-login__header--xl--MarginBottom: 1rem;
+    --pf-v5-c-login__header--MarginBottom: 1rem;
+}
+
+#kc-header-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    margin: 0 0 1.25rem;
+    font-family: var(--z-mono);
+    font-size: 0.8rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--z-muted) !important;
+}
+
+#kc-header-wrapper::before {
+    content: "";
+    width: 0.6rem;
+    height: 0.6rem;
+    background: var(--z-accent);
+    border-radius: 2px;
+    box-shadow: 0 0 12px rgba(8, 76, 207, 0.8);
+}
+
+/* ---- Card ---- */
+.pf-v5-c-login__main {
+    background: var(--z-surface);
+    border: 1px solid var(--z-border);
+    border-radius: 6px;
+    box-shadow: none;
+}
+
+.pf-v5-c-login__main-header {
+    border-top: 0;
+    --pf-v5-c-login__main-header--PaddingTop: 1.75rem;
+    --pf-v5-c-login__main-header--PaddingBottom: 0.75rem;
+    --pf-v5-c-login__main-header--md--PaddingLeft: 1.75rem;
+    --pf-v5-c-login__main-header--md--PaddingRight: 1.75rem;
+}
+
+.pf-v5-c-login__main-body {
+    --pf-v5-c-login__main-body--md--PaddingLeft: 1.75rem;
+    --pf-v5-c-login__main-body--md--PaddingRight: 1.75rem;
+    --pf-v5-c-login__main-body--PaddingBottom: 1.75rem;
+}
+
+#kc-page-title {
+    font-size: 1.35rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: var(--z-text);
+}
+
+/* ---- Form ---- */
+.pf-v5-c-form__label-text {
+    font-family: var(--z-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--z-muted);
+}
+
+.pf-v5-c-form-control {
+    --pf-v5-c-form-control--BackgroundColor: var(--z-bg);
+    --pf-v5-c-form-control--Color: var(--z-text);
+    --pf-v5-c-form-control--before--BorderTopColor: var(--z-border);
+    --pf-v5-c-form-control--before--BorderRightColor: var(--z-border);
+    --pf-v5-c-form-control--before--BorderLeftColor: var(--z-border);
+    --pf-v5-c-form-control--after--BorderBottomColor: var(--z-border);
+    --pf-v5-c-form-control--hover--after--BorderBottomColor: var(--z-border-strong);
+    --pf-v5-c-form-control--focus--after--BorderBottomColor: var(--z-accent);
+    border-radius: 4px;
+    font-family: var(--z-mono);
+}
+
+.pf-v5-c-form-control input {
+    font-family: var(--z-mono);
+    caret-color: var(--z-accent);
+}
+
+.pf-v5-c-form-control input:-webkit-autofill {
+    -webkit-text-fill-color: var(--z-text);
+    box-shadow: 0 0 0 100px var(--z-bg) inset;
+}
+
+/* Password "eye" button: match the input box */
+.pf-v5-c-button.pf-m-control {
+    --pf-v5-c-button--m-control--BackgroundColor: var(--z-bg);
+    --pf-v5-c-button--m-control--Color: var(--z-muted);
+    --pf-v5-c-button--m-control--hover--Color: var(--z-text);
+    --pf-v5-c-button--m-control--after--BorderColor: var(--z-border) var(--z-border) var(--z-border) var(--z-border);
+    --pf-v5-c-button--m-control--hover--after--BorderBottomColor: var(--z-border-strong);
+    --pf-v5-c-button--m-control--focus--after--BorderBottomColor: var(--z-accent);
+    --pf-v5-c-button--m-control--active--after--BorderBottomColor: var(--z-accent);
+}
+
+.pf-v5-c-check__label,
+.pf-v5-c-helper-text__item-text:not(.pf-m-error) {
+    color: var(--z-muted);
+    font-size: 0.85rem;
+}
+
+.pf-v5-c-check__input {
+    accent-color: var(--z-accent);
+}
+
+a {
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* ---- Buttons ---- */
+.pf-v5-c-button {
+    --pf-v5-c-button--FontWeight: 500;
+    --pf-v5-c-button--PaddingTop: 0.6rem;
+    --pf-v5-c-button--PaddingBottom: 0.6rem;
+    font-family: var(--z-sans);
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.pf-v5-c-button.pf-m-primary {
+    box-shadow: 0 0 0 1px rgba(8, 76, 207, 0.6), 0 8px 24px -12px rgba(8, 76, 207, 0.9);
+}
+
+.pf-v5-c-button.pf-m-secondary {
+    --pf-v5-c-button--m-secondary--Color: var(--z-text);
+    --pf-v5-c-button--m-secondary--after--BorderColor: var(--z-border-strong);
+    --pf-v5-c-button--m-secondary--hover--Color: var(--z-text);
+    --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--z-text);
+    --pf-v5-c-button--m-secondary--focus--Color: var(--z-text);
+    --pf-v5-c-button--m-secondary--focus--after--BorderColor: var(--z-text);
+    --pf-v5-c-button--m-secondary--active--Color: var(--z-text);
+    --pf-v5-c-button--m-secondary--active--after--BorderColor: var(--z-text);
+}
+
+:focus-visible {
+    outline: 2px solid var(--z-accent);
+    outline-offset: 2px;
+}
+
+/* ---- Alerts (error / info banners) ---- */
+.pf-v5-c-alert.pf-m-inline {
+    --pf-v5-c-alert--BackgroundColor: var(--z-bg);
+    --pf-v5-c-alert--BoxShadow: none;
+    --pf-v5-c-alert__title--Color: var(--z-text);
+    --pf-v5-c-alert__description--Color: var(--z-muted);
+    border: 1px solid var(--z-border);
+    border-left: 3px solid var(--pf-v5-c-alert--BorderTopColor, var(--z-border));
+    border-radius: 4px;
+    font-size: 0.9rem;
+}
+
+.pf-v5-c-alert.pf-m-inline.pf-m-danger {
+    --pf-v5-c-alert--BorderTopColor: var(--z-danger);
+}
+
+/* ---- Footer band (links under the form) ---- */
+.pf-v5-c-login__main-footer-band {
+    --pf-v5-c-login__main-footer-band--BorderTopColor: var(--z-border);
+    color: var(--z-muted);
+    font-size: 0.85rem;
+}
+
+/* ---- Pages with select lists (choose authenticator, OTP devices) ---- */
+.pf-v5-c-data-list,
+.pf-v5-c-tile {
+    --pf-v5-c-data-list--BackgroundColor: var(--z-surface);
+    --pf-v5-c-data-list--BorderTopColor: var(--z-border);
+    --pf-v5-c-data-list__item--BorderBottomColor: var(--z-border);
+    --pf-v5-c-tile--BackgroundColor: var(--z-bg);
+    --pf-v5-c-tile--after--BorderColor: var(--z-border);
+}

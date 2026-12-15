@@ -1,0 +1,375 @@
+/*
+Copyright (c) 2026, RTE (https://www.rte-france.com)
+See AUTHORS.md
+SPDX-License-Identifier: MPL-2.0
+This file is part of Twin-CR, a platform for real-time cyber-physical
+co-simulation of power systems.
+*/
+
+/* Zed-style Account Console: CSS-only on top of keycloak.v3 (PatternFly v5 React app).
+   Palette mirrors ../../../login/resources/css/twincr.css — keep both in sync. */
+
+:root {
+    --z-bg: #0a0a0b;
+    --z-surface: #101012;
+    --z-raised: #151518;
+    --z-border: #26262b;
+    --z-border-strong: #3b3b43;
+    --z-text: #f4f4f5;
+    --z-muted: #8e8e98;
+    --z-accent: #084ccf;
+    --z-accent-hover: #0b5ae8;
+    --z-link: #7aa7ff;
+    --z-danger: #ef4444;
+    --z-mono: ui-monospace, "JetBrains Mono", "IBM Plex Mono", "SF Mono", Menlo, Consolas, monospace;
+    --z-sans: "IBM Plex Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+    /* PatternFly globals: light AND dark slots, since PF components use both */
+    --pf-v5-global--BackgroundColor--100: var(--z-surface);
+    --pf-v5-global--BackgroundColor--150: var(--z-raised);
+    --pf-v5-global--BackgroundColor--200: var(--z-bg);
+    --pf-v5-global--BackgroundColor--300: var(--z-raised);
+    --pf-v5-global--BackgroundColor--400: var(--z-bg);
+    --pf-v5-global--BackgroundColor--light-100: var(--z-surface);
+    --pf-v5-global--BackgroundColor--light-200: var(--z-bg);
+    --pf-v5-global--BackgroundColor--light-300: var(--z-raised);
+    --pf-v5-global--BackgroundColor--dark-100: var(--z-bg);
+    --pf-v5-global--BackgroundColor--dark-200: var(--z-surface);
+    --pf-v5-global--BackgroundColor--dark-300: var(--z-bg);
+    --pf-v5-global--BackgroundColor--dark-400: var(--z-raised);
+    --pf-v5-global--BackgroundColor--dark-transparent-100: rgba(0, 0, 0, 0.7);
+    --pf-v5-global--BackgroundColor--dark-transparent-200: rgba(0, 0, 0, 0.5);
+    --pf-v5-global--Color--100: var(--z-text);
+    --pf-v5-global--Color--200: var(--z-muted);
+    --pf-v5-global--Color--300: var(--z-muted);
+    --pf-v5-global--Color--400: var(--z-muted);
+    --pf-v5-global--Color--dark-100: var(--z-text);
+    --pf-v5-global--Color--dark-200: var(--z-muted);
+    --pf-v5-global--Color--light-100: var(--z-text);
+    --pf-v5-global--Color--light-200: var(--z-muted);
+    --pf-v5-global--BorderColor--100: var(--z-border);
+    --pf-v5-global--BorderColor--200: var(--z-border);
+    --pf-v5-global--BorderColor--300: var(--z-border);
+    --pf-v5-global--BorderColor--400: var(--z-border-strong);
+    --pf-v5-global--BorderColor--dark-100: var(--z-border);
+    --pf-v5-global--BorderColor--light-100: var(--z-border);
+    --pf-v5-global--palette--black-150: var(--z-raised);
+    --pf-v5-global--palette--black-200: var(--z-border);
+    --pf-v5-global--palette--black-300: var(--z-border-strong);
+    --pf-v5-global--palette--black-600: var(--z-border);
+    --pf-v5-global--palette--black-700: var(--z-surface);
+    --pf-v5-global--palette--black-800: var(--z-surface);
+    --pf-v5-global--palette--black-900: var(--z-bg);
+    --pf-v5-global--palette--black-1000: var(--z-bg);
+    --pf-v5-global--primary-color--100: var(--z-accent);
+    --pf-v5-global--primary-color--200: var(--z-accent-hover);
+    --pf-v5-global--primary-color--dark-100: var(--z-accent);
+    --pf-v5-global--primary-color--light-100: var(--z-link);
+    --pf-v5-global--active-color--100: var(--z-accent);
+    --pf-v5-global--active-color--400: var(--z-accent);
+    --pf-v5-global--link--Color: var(--z-link);
+    --pf-v5-global--link--Color--hover: #a6c3ff;
+    --pf-v5-global--link--Color--dark: var(--z-link);
+    --pf-v5-global--link--Color--light: var(--z-link);
+    --pf-v5-global--danger-color--100: var(--z-danger);
+    --pf-v5-global--danger-color--200: #f87171;
+    --pf-v5-global--disabled-color--100: #5a5a63;
+    --pf-v5-global--disabled-color--200: var(--z-raised);
+    --pf-v5-global--disabled-color--300: var(--z-border);
+    --pf-v5-global--icon--Color--light: var(--z-muted);
+    --pf-v5-global--icon--Color--dark: var(--z-text);
+    --pf-v5-global--FontFamily--text: var(--z-sans);
+    --pf-v5-global--FontFamily--heading: var(--z-sans);
+    --pf-v5-global--FontFamily--monospace: var(--z-mono);
+    --pf-v5-global--BorderRadius--sm: 4px;
+    --pf-v5-global--BoxShadow--sm: none;
+    --pf-v5-global--BoxShadow--md: 0 0 0 1px var(--z-border);
+    --pf-v5-global--BoxShadow--lg: 0 0 0 1px var(--z-border), 0 16px 40px -16px rgba(0, 0, 0, 0.8);
+    --pf-v5-global--BoxShadow--xl: 0 0 0 1px var(--z-border), 0 24px 60px -20px rgba(0, 0, 0, 0.9);
+    --pf-v5-global--BoxShadow--sm-top: none;
+    --pf-v5-global--BoxShadow--sm-bottom: none;
+}
+
+html,
+body {
+    background: var(--z-bg);
+    color: var(--z-text);
+    font-family: var(--z-sans);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Splash shown before React mounts (inline style in index.ftl is light) */
+.keycloak__loading-container {
+    background-color: var(--z-bg) !important;
+    color: var(--z-muted) !important;
+}
+
+/* ---- Masthead ---- */
+.pf-v5-c-masthead {
+    --pf-v5-c-masthead--BackgroundColor: var(--z-bg);
+    --pf-v5-c-masthead__main--before--BorderBottomColor: var(--z-border);
+    border-bottom: 1px solid var(--z-border);
+}
+
+.pf-v5-c-masthead__brand img,
+.pf-v5-c-brand {
+    height: 24px;
+}
+
+/* ---- Sidebar / nav ---- */
+.pf-v5-c-page__sidebar {
+    --pf-v5-c-page__sidebar--BackgroundColor: var(--z-bg);
+    border-right: 1px solid var(--z-border);
+    box-shadow: none;
+}
+
+.pf-v5-c-nav {
+    --pf-v5-c-nav__link--Color: var(--z-muted);
+    --pf-v5-c-nav__link--hover--Color: var(--z-text);
+    --pf-v5-c-nav__link--hover--BackgroundColor: var(--z-raised);
+    --pf-v5-c-nav__link--focus--BackgroundColor: var(--z-raised);
+    --pf-v5-c-nav__link--active--BackgroundColor: var(--z-raised);
+    --pf-v5-c-nav__link--m-current--Color: var(--z-text);
+    --pf-v5-c-nav__link--m-current--BackgroundColor: var(--z-raised);
+    --pf-v5-c-nav__item--m-current--not--m-expanded__link--BackgroundColor: var(--z-raised);
+    --pf-v5-c-nav__link--m-current--after--BorderColor: var(--z-accent);
+    --pf-v5-c-nav__link--after--BorderColor: transparent;
+    --pf-v5-c-nav__link--FontSize: 0.9rem;
+    --pf-v5-c-nav__section-title--Color: var(--z-muted);
+    --pf-v5-c-nav__subnav__link--m-current--after--BorderColor: var(--z-accent);
+}
+
+.pf-v5-c-nav__section-title,
+.pf-v5-c-nav__link.pf-m-expandable,
+.pf-v5-c-nav__item.pf-m-expandable > .pf-v5-c-nav__link {
+    font-family: var(--z-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* ---- Main content ---- */
+.pf-v5-c-page__main {
+    background:
+        radial-gradient(60rem 24rem at 50% -8rem, rgba(8, 76, 207, 0.12), transparent 70%),
+        var(--z-bg);
+}
+
+.pf-v5-c-page__main-section {
+    --pf-v5-c-page__main-section--BackgroundColor: transparent;
+    --pf-v5-c-page__main-section--m-light--BackgroundColor: transparent;
+}
+
+.pf-v5-c-title,
+h1, h2, h3 {
+    font-weight: 500;
+    letter-spacing: -0.01em;
+}
+
+.pf-v5-c-card,
+.pf-v5-c-panel,
+.pf-v5-c-data-list,
+.pf-v5-c-table {
+    --pf-v5-c-card--BackgroundColor: var(--z-surface);
+    --pf-v5-c-card--BoxShadow: none;
+    --pf-v5-c-panel--BackgroundColor: var(--z-surface);
+    --pf-v5-c-panel--BoxShadow: none;
+    --pf-v5-c-data-list--BackgroundColor: var(--z-surface);
+    --pf-v5-c-data-list__item--BackgroundColor: var(--z-surface);
+    --pf-v5-c-data-list__item--BorderBottomColor: var(--z-border);
+    --pf-v5-c-table--BackgroundColor: var(--z-surface);
+    --pf-v5-c-table--BorderColor: var(--z-border);
+}
+
+.pf-v5-c-card,
+.pf-v5-c-panel {
+    border: 1px solid var(--z-border);
+    border-radius: 6px;
+}
+
+.pf-v5-c-divider {
+    --pf-v5-c-divider--BackgroundColor: var(--z-border);
+}
+
+/* ---- Forms ---- */
+.pf-v5-c-form__label-text,
+.pf-v5-c-description-list__term,
+.pf-v5-c-table__thead .pf-v5-c-table__th {
+    font-family: var(--z-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--z-muted);
+}
+
+.pf-v5-c-form-control,
+.pf-v5-c-text-input-group,
+.pf-v5-c-menu-toggle {
+    --pf-v5-c-form-control--BackgroundColor: var(--z-bg);
+    --pf-v5-c-form-control--Color: var(--z-text);
+    --pf-v5-c-form-control--before--BorderTopColor: var(--z-border);
+    --pf-v5-c-form-control--before--BorderRightColor: var(--z-border);
+    --pf-v5-c-form-control--before--BorderLeftColor: var(--z-border);
+    --pf-v5-c-form-control--after--BorderBottomColor: var(--z-border);
+    --pf-v5-c-form-control--hover--after--BorderBottomColor: var(--z-border-strong);
+    --pf-v5-c-form-control--focus--after--BorderBottomColor: var(--z-accent);
+    --pf-v5-c-text-input-group--BackgroundColor: var(--z-bg);
+    --pf-v5-c-text-input-group__text--before--BorderColor: var(--z-border);
+    --pf-v5-c-text-input-group__text--after--BorderBottomColor: var(--z-border);
+    --pf-v5-c-text-input-group__text--focus-within--after--BorderBottomColor: var(--z-accent);
+    --pf-v5-c-menu-toggle--BackgroundColor: var(--z-bg);
+    --pf-v5-c-menu-toggle--before--BorderTopColor: var(--z-border);
+    --pf-v5-c-menu-toggle--before--BorderRightColor: var(--z-border);
+    --pf-v5-c-menu-toggle--before--BorderLeftColor: var(--z-border);
+    --pf-v5-c-menu-toggle--after--BorderBottomColor: var(--z-border);
+    --pf-v5-c-menu-toggle--hover--after--BorderBottomColor: var(--z-border-strong);
+    --pf-v5-c-menu-toggle--m-expanded--after--BorderBottomColor: var(--z-accent);
+    border-radius: 4px;
+    font-family: var(--z-mono);
+}
+
+.pf-v5-c-form-control input,
+.pf-v5-c-form-control textarea,
+.pf-v5-c-form-control select {
+    font-family: var(--z-mono);
+    caret-color: var(--z-accent);
+}
+
+.pf-v5-c-form-control input:-webkit-autofill {
+    -webkit-text-fill-color: var(--z-text);
+    box-shadow: 0 0 0 100px var(--z-bg) inset;
+}
+
+.pf-v5-c-check__input,
+.pf-v5-c-radio__input {
+    accent-color: var(--z-accent);
+}
+
+.pf-v5-c-switch {
+    --pf-v5-c-switch__input--checked__toggle--BackgroundColor: var(--z-accent);
+    --pf-v5-c-switch__toggle--BackgroundColor: var(--z-border-strong);
+}
+
+.pf-v5-c-helper-text__item-text:not(.pf-m-error) {
+    color: var(--z-muted);
+}
+
+/* ---- Buttons ---- */
+.pf-v5-c-button {
+    --pf-v5-c-button--FontWeight: 500;
+    font-family: var(--z-sans);
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.pf-v5-c-button.pf-m-primary {
+    box-shadow: 0 0 0 1px rgba(8, 76, 207, 0.6);
+}
+
+.pf-v5-c-button.pf-m-secondary,
+.pf-v5-c-button.pf-m-tertiary,
+.pf-v5-c-button.pf-m-control {
+    --pf-v5-c-button--m-secondary--Color: var(--z-text);
+    --pf-v5-c-button--m-secondary--after--BorderColor: var(--z-border-strong);
+    --pf-v5-c-button--m-secondary--hover--Color: var(--z-text);
+    --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--z-text);
+    --pf-v5-c-button--m-secondary--focus--Color: var(--z-text);
+    --pf-v5-c-button--m-secondary--focus--after--BorderColor: var(--z-text);
+    --pf-v5-c-button--m-secondary--active--Color: var(--z-text);
+    --pf-v5-c-button--m-secondary--active--after--BorderColor: var(--z-text);
+    --pf-v5-c-button--m-tertiary--Color: var(--z-text);
+    --pf-v5-c-button--m-tertiary--after--BorderColor: var(--z-border-strong);
+    --pf-v5-c-button--m-tertiary--hover--Color: var(--z-text);
+    --pf-v5-c-button--m-tertiary--hover--after--BorderColor: var(--z-text);
+    --pf-v5-c-button--m-control--BackgroundColor: var(--z-bg);
+    --pf-v5-c-button--m-control--Color: var(--z-muted);
+    --pf-v5-c-button--m-control--hover--Color: var(--z-text);
+    --pf-v5-c-button--m-control--after--BorderColor: var(--z-border) var(--z-border) var(--z-border) var(--z-border);
+}
+
+.pf-v5-c-button.pf-m-plain {
+    --pf-v5-c-button--m-plain--Color: var(--z-muted);
+    --pf-v5-c-button--m-plain--hover--Color: var(--z-text);
+}
+
+:focus-visible {
+    outline: 2px solid var(--z-accent);
+    outline-offset: 2px;
+}
+
+a {
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* ---- Menus, modals, popovers, alerts ---- */
+.pf-v5-c-menu,
+.pf-v5-c-popover,
+.pf-v5-c-modal-box,
+.pf-v5-c-tooltip__content {
+    --pf-v5-c-menu--BackgroundColor: var(--z-surface);
+    --pf-v5-c-menu__list-item--hover--BackgroundColor: var(--z-raised);
+    --pf-v5-c-menu__list-item--focus-within--BackgroundColor: var(--z-raised);
+    --pf-v5-c-menu__item--Color: var(--z-text);
+    --pf-v5-c-popover--BackgroundColor: var(--z-surface);
+    --pf-v5-c-popover__arrow--BackgroundColor: var(--z-surface);
+    --pf-v5-c-modal-box--BackgroundColor: var(--z-surface);
+    --pf-v5-c-tooltip__content--BackgroundColor: var(--z-raised);
+    --pf-v5-c-tooltip__content--Color: var(--z-text);
+    border: 1px solid var(--z-border);
+    border-radius: 6px;
+}
+
+.pf-v5-c-backdrop {
+    --pf-v5-c-backdrop--BackgroundColor: rgba(0, 0, 0, 0.7);
+}
+
+.pf-v5-c-alert.pf-m-inline,
+.pf-v5-c-alert-group .pf-v5-c-alert {
+    --pf-v5-c-alert--BackgroundColor: var(--z-surface);
+    --pf-v5-c-alert--BoxShadow: none;
+    --pf-v5-c-alert__title--Color: var(--z-text);
+    --pf-v5-c-alert__description--Color: var(--z-muted);
+    border: 1px solid var(--z-border);
+    border-left: 3px solid var(--pf-v5-c-alert--BorderTopColor, var(--z-border));
+    border-radius: 4px;
+}
+
+.pf-v5-c-alert.pf-m-danger { --pf-v5-c-alert--BorderTopColor: var(--z-danger); }
+.pf-v5-c-alert.pf-m-success { --pf-v5-c-alert--BorderTopColor: #22c55e; }
+.pf-v5-c-alert.pf-m-warning { --pf-v5-c-alert--BorderTopColor: #f59e0b; }
+.pf-v5-c-alert.pf-m-info { --pf-v5-c-alert--BorderTopColor: var(--z-accent); }
+
+.pf-v5-c-label,
+.pf-v5-c-chip {
+    --pf-v5-c-label--BackgroundColor: var(--z-raised);
+    --pf-v5-c-label__content--Color: var(--z-text);
+    --pf-v5-c-label__content--before--BorderColor: var(--z-border);
+    --pf-v5-c-chip--BackgroundColor: var(--z-raised);
+    --pf-v5-c-chip--before--BorderColor: var(--z-border);
+    font-family: var(--z-mono);
+    font-size: 0.75rem;
+}
+
+.pf-v5-c-empty-state {
+    --pf-v5-c-empty-state--BackgroundColor: transparent;
+    --pf-v5-c-empty-state__icon--Color: var(--z-muted);
+}
+
+.pf-v5-c-table {
+    --pf-v5-c-table__tr--m-hoverable--hover--BackgroundColor: var(--z-raised);
+    --pf-v5-c-table--m-striped__tr--BackgroundColor: var(--z-raised);
+}
+
+.pf-v5-c-pagination,
+.pf-v5-c-toolbar {
+    --pf-v5-c-toolbar--BackgroundColor: transparent;
+}
+
+.pf-v5-c-spinner {
+    --pf-v5-c-spinner--Color: var(--z-accent);
+}
