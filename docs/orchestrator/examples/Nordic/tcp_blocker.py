@@ -62,6 +62,11 @@ async def run():
             "NETWORK_Tr72-4072_TAP_CHANGER_locked_value"
         ]:
             msg = {"id": tap_changer, "value": 1}
+            # Metadata for Argus's live command log; the orchestrator's control
+            # handler ignores these fields and applies the id/value command.
+            if t >= 0:
+                msg["time"] = t
+            msg["command_source"] = "tcp_blocker"
             await nc.publish("HMIControl.tcp_blocker", json.dumps(msg).encode())
         activated = True
 
