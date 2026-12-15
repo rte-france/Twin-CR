@@ -24,6 +24,10 @@ myEnvDynawo_path = "/opt/haulogy/dynawo/dynawo/myEnvDynawo.sh"
 log_all_events = true
 # publishing_ifl_nodes = [".*"]  # List of regex patterns
 
+[information_flow_model]
+# seed = 20261115  # Optional (default 0): random streams of all cyber elements derived from this seed (same config + same seed => same results)
+# plugins = ["libifm_models.so"]  # Optional: shared libraries adding delay/drop function types (see docs/orchestrator/ifm_stochastic_processes.md)
+
 [input_files]
 # scenario_file = "scenarios.json"  # Optional
 # dsl_file = "4Bus.dsl"  # Optional
@@ -59,3 +63,10 @@ subscribed_substations = [">"]
 
 [game_master.plot_data]
 Voltages = ["U_B1", "U_B2", "U_B3", "U_B4"]
+
+# Optional: resources of the session services in the Nomad infrastructure (ignored by docker compose)
+# [resources.twincr-core]
+# memory = 1024
+# [resources.argus-scada]
+# memory = 1024
+# java_opts = "-Xmx1g"

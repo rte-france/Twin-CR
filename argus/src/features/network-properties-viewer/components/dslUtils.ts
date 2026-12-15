@@ -24,26 +24,33 @@ export interface DslCommand {
 export function generateDslCommand(
   edit: PendingEdit,
   componentType: string,
+  dynamicModel = false,
 ): string {
   const { rowId, column, newValue } = edit;
+  if (dynamicModel) {
+    // componentType e.g. "DYNModelOmegaRef"
+    return `set "${componentType}" "${rowId}" input "${toDslKind(column)}" to ${newValue};`;
+  }
   if (column === "open") {
     const verb = newValue === true || newValue === "true" ? "open" : "close";
     // componentType e.g. "switch"
     return `${verb} ${componentType} "${rowId}";`;
   }
-  return `set ${componentType} "${rowId}" to ${newValue} ${toDslKind(column)};`;
+  // componentType e.g. "load"
+  return `set ${componentType} "${rowId}" input "${toDslKind(column)}" to ${newValue};`;
 }
 
 export function editsToCommands(
   edits: PendingEdit[],
   componentType: string,
+  dynamicModel = false,
 ): DslCommand[] {
   return edits.map((edit) => ({
     id: `${edit.rowId}__${edit.column}__${Date.now()}`,
     rowId: edit.rowId,
     column: edit.column,
     componentType,
-    dslText: generateDslCommand(edit, componentType),
+    dslText: generateDslCommand(edit, componentType, dynamicModel),
     originalEdit: edit,
   }));
 }
