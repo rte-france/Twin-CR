@@ -46,6 +46,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useAppMode } from "@/hooks/useAppMode";
 import { agGridCustomTheme } from "@/styles/agGridCustomTheme";
 import { ChartEditorProps } from "../types";
+import { persistGridState } from "@/utils/persistGridState";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -114,7 +115,7 @@ export const ChartEditor: Component<ChartEditorProps> = (props) => {
       () => loadSelection(),
     );
 
-    const gridOptions: GridOptions = {
+    const gridOptions: GridOptions = persistGridState("chart-editor", {
       theme: agGridCustomTheme,
       columnDefs: columnDefs(),
       rowData: [],
@@ -174,7 +175,7 @@ export const ChartEditor: Component<ChartEditorProps> = (props) => {
       onSelectionChanged: (event) => {
         setSelectedCount(event.api.getSelectedNodes().length);
       },
-    };
+    });
 
     const api = createGrid(gridContainerRef, gridOptions);
     setGridApi(api);

@@ -22,6 +22,7 @@ import { agGridCustomTheme } from "@/styles/agGridCustomTheme";
 import { useElementData } from "../hooks/useElementData";
 import { usePendingEdits } from "../hooks/usePendingEdits";
 import { SingleElementPopup } from "./SingleElementPopup";
+import { persistGridState, savedGridState } from "@/utils/persistGridState";
 import {
   CONNECTED_PREFIX, compareIds, fetchConnectedElements, fetchTypeOf, isTechnicalType, openElementsTable,
 } from "../dynamicModelLinks";
@@ -215,10 +216,16 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
     });
   });
 
+  // The state of the table (filters, sort, page...) is kept per tab: type and elements shown
+  const gridStateKey = () => `network-properties:${props.componentType}:${props.elementIds?.join(",") ?? ""}`;
+  // The columns whose saved width is restored, not to be auto-sized
+  let sizedColumns = new Set<string>();
+
   onMount(() => {
     if (!containerRef) return;
+    sizedColumns = new Set(savedGridState(gridStateKey())?.columnSizing?.columnSizingModel.map((size) => size.colId));
 
-    const options: GridOptions = {
+    const options: GridOptions = persistGridState(gridStateKey(), {
       theme: agGridCustomTheme,
       columnDefs: colDefs(),
       rowData: [],
@@ -255,7 +262,7 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
       onFirstDataRendered: () => { updateVisibleIds(); autoSizeColumns(); },
       onFilterChanged: () => updateVisibleIds(),
       onSortChanged: () => updateVisibleIds(),
-    };
+    });
 
     gridApi = createGrid(containerRef, options);
   });
@@ -304,8 +311,13 @@ export const NetworkPropertiesViewer: Component<NetworkPropertiesViewerProps> = 
     }
   }
 
-  // Fit the columns to their header and the rendered cells (default 200 px each), so that more columns fit on screen
-  const autoSizeColumns = () => gridApi?.autoSizeAllColumns();
+  // Fit the columns to their header and the rendered cells (default 200 px each), so that more columns fit on screen,
+  // except those whose saved width was restored
+  const autoSizeColumns = () => {
+    if (!gridApi) return;
+    const columns = (gridApi.getColumns() ?? []).map((column) => column.getColId()).filter((colId) => !sizedColumns.has(colId));
+    if (columns.length > 0) gridApi.autoSizeColumns(columns);
+  };
 
   // Derive visible topics from current page
   const updateVisibleIds = () => {

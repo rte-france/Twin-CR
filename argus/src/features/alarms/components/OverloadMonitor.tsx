@@ -24,6 +24,7 @@ import { MappingService, type MappingItem } from "@/services/mapping";
 import { useDynamicValues } from "@/features/network-properties-viewer/hooks/useDynamicValues";
 import { alarmStore, type MonitorEntry } from "../store";
 import { alarmColor, formatAlarmTime, locate, textMatcher } from "../display";
+import { persistGridState } from "@/utils/persistGridState";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -142,7 +143,7 @@ export function OverloadMonitor() {
   });
 
   onMount(() => {
-    const options: GridOptions<Row> = {
+    const options: GridOptions<Row> = persistGridState("overload-monitor", {
       theme: agGridCustomTheme,
       columnDefs: columns,
       rowData: [],
@@ -154,7 +155,7 @@ export function OverloadMonitor() {
       overlayNoRowsTemplate:
         '<span class="opacity-70 text-[11px] font-bold uppercase tracking-wider font-sans">No threshold crossed</span>',
       onCellDoubleClicked: (e) => e.data && void locate(e.data),
-    };
+    });
     const gridApi = createGrid(gridContainer, options);
     setApi(gridApi);
     onCleanup(() => gridApi.destroy());
