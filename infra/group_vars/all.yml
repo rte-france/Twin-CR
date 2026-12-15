@@ -12,7 +12,7 @@ base_domain: "localhost"
 # Single URL end users ever type: the session manager (lobby) and Keycloak are on paths of this host
 # (<public_url>/lobby, <public_url>/keycloak), the sessions at <public_url>/sessions/<session>/<service>. The admin
 # interfaces that users never need (nomad., consul., vault., registry., s3.) are one level further, on
-# <name>.<public_host>.
+# <name>.<base_domain>.
 public_host: "{{ infra_name | default('twincr') }}.{{ base_domain }}"
 public_url: "https://{{ public_host }}"
 # Generated once per server on the controller (.generated_secrets), never written by hand. The postgres role sets the

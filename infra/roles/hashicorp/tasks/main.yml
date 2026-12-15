@@ -423,28 +423,33 @@
 
 - name: Bootstrap Nomad ACL system again after the reset
   ansible.builtin.command: nomad acl bootstrap -json
-  register: nomad_bootstrap_out
+  register: nomad_rebootstrap_out
   when: nomad_reset is changed
   failed_when: false
-  changed_when: nomad_bootstrap_out.rc == 0
+  changed_when: nomad_rebootstrap_out.rc == 0
+
+- name: Pick the bootstrap result to use
+  ansible.builtin.set_fact:
+    nomad_final_bootstrap: "{{ nomad_rebootstrap_out if nomad_reset is changed else nomad_bootstrap_out }}"
+  when: inventory_hostname in groups['nomad_servers']
 
 - name: Fail when Nomad still has no management token
   ansible.builtin.fail:
-    msg: "Nomad ACL bootstrap failed: {{ nomad_bootstrap_out.stderr | default('') }}{{ nomad_bootstrap_out.stdout | default('') }}"
+    msg: "Nomad ACL bootstrap failed: {{ nomad_final_bootstrap.stderr | default('') }}{{ nomad_final_bootstrap.stdout | default('') }}"
   when:
     - inventory_hostname in groups['nomad_servers']
     - not (nomad_token_stat.stat.exists | default(false))
-    - nomad_bootstrap_out.rc | default(1) != 0
+    - nomad_final_bootstrap.rc | default(1) != 0
 
 - name: Save Nomad management token
   ansible.builtin.copy:
     dest: /etc/nomad.d/nomad.token
-    content: "{{ (nomad_bootstrap_out.stdout | from_json)['SecretID'] }}\n"
+    content: "{{ (nomad_final_bootstrap.stdout | from_json)['SecretID'] }}\n"
     mode: "0600"
   when:
     - inventory_hostname in groups['nomad_servers']
-    - nomad_bootstrap_out is defined
-    - (nomad_bootstrap_out.rc | default(1)) == 0
+    - nomad_final_bootstrap is defined
+    - (nomad_final_bootstrap.rc | default(1)) == 0
 
 - name: Load Nomad management token
   ansible.builtin.slurp:
