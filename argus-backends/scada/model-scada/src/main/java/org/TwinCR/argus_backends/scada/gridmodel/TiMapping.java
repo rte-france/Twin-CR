@@ -51,6 +51,8 @@ public class TiMapping {
     public static Map<String, Measurement> libelle2Measurement = new HashMap<>();
     public static Set<String> initiallyInvalidMeasurements = new HashSet<>();
     public static Map<String, DiscreteMeasurement> libelle2DiscreteMeasurement = new HashMap<>();
+    // Simulator wire ids (e.g. NETWORK_L4021-4032_P1_value) -> measurement extension ids (e.g. "L4021-4032 1 P")
+    public static Map<String, String> mapWireId2MeasurementId = new HashMap<>();
 
     public static void buildMeasurementsMap() {
         for (Connectable<?> obj: GridModel.network.getConnectables()) {
@@ -122,6 +124,56 @@ public class TiMapping {
             }
         }
         LOGGER.info("{} TI without a tase2 field (of which {} OM)", nbNok, nbNokOM);
+
+        // Bridge legacy simulator wire ids to measurement extension ids so that telemetry
+        // messages can refresh the measurements displayed on the single line diagrams
+        buildWireIdAliases();
+        LOGGER.info("=== Wire-id aliases: {} of {} legacy TI ids bridge to measurement extensions",
+            mapWireId2MeasurementId.size(), mapId_2_Output.size());
+    }
+
+    /**
+     * For each legacy TI (no tase2 field), try to find the measurement extension in the network
+     * corresponding to the equipment it describes. The extension ids follow the convention
+     * "&lt;equipmentId&gt; &lt;side&gt; &lt;kind&gt;" (e.g. "L4021-4032 1 P") or "&lt;equipmentId&gt; &lt;kind&gt;"
+     * (e.g. "4032_401 U") when no side applies, while TI ids are simulator wire ids
+     * (e.g. NETWORK_L4021-4032_P1_value) carrying the side as a word (ONE/TWO/THREE).
+     */
+    private static void buildWireIdAliases() {
+        for (Map.Entry<String, Ti> entry : mapId_2_Output.entrySet()) {
+            Ti ti = entry.getValue();
+            String equipmentId = ti.equipmentId();
+            String kind = ti.kind();
+            if (equipmentId == null || kind == null) {
+                continue;
+            }
+            String side = ti.side();
+            String sideNumber = null;
+            if (side != null) {
+                sideNumber = switch (side) {
+                    case "ONE" -> "1";
+                    case "TWO" -> "2";
+                    case "THREE" -> "3";
+                    default -> side;
+                };
+            }
+            String libelle = null;
+            if (sideNumber != null && !sideNumber.isEmpty()) {
+                String withSide = equipmentId + " " + sideNumber + " " + kind;
+                if (libelle2Measurement.containsKey(withSide)) {
+                    libelle = withSide;
+                }
+            }
+            if (libelle == null) {
+                String withoutSide = equipmentId + " " + kind;
+                if (libelle2Measurement.containsKey(withoutSide)) {
+                    libelle = withoutSide;
+                }
+            }
+            if (libelle != null) {
+                mapWireId2MeasurementId.put(entry.getKey(), libelle);
+            }
+        }
     }
 
     private static List<Ti> parse(Path name) {
