@@ -7,11 +7,13 @@ co-simulation of power systems.
 */
 
 import { UserBadge } from "@/features/auth";
+import { CloseDialog } from "./CloseDialog";
 
 export const RightMenu = () => {
   return (
     <div class="flex items-center gap-x-4 pr-2">
       <UserBadge />
+      <CloseDialog />
     </div>
   );
 };
