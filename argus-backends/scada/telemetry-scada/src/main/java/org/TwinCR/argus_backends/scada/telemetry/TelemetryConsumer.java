@@ -48,7 +48,7 @@ public class TelemetryConsumer extends TelemetryConsumerCommon {
     private final Map<String, Double> mapMeasurementId2LastUpdateTime = new ConcurrentHashMap<>();
     private volatile double currentTime = 0;
     private final double estimPeriod;
-    private double lastEstimTime = 0;
+    private volatile double lastEstimTime = 0;  // Start of the last periodic estim
     private boolean estimRunnning = false;
     private final ExecutorService estimExecutor = Executors.newSingleThreadExecutor();
     private final Set<String> mappingNotFound = Collections.synchronizedSet(new HashSet<>());
@@ -300,10 +300,10 @@ public class TelemetryConsumer extends TelemetryConsumerCommon {
             if (currentTime >= nextEstimTime && !estimRunnning) {
                 LOGGER.info("At time {}, launching state estim", currentTime);
                 estimRunnning = true;
+                lastEstimTime = currentTime;  // Start time, so that the period does not depend on the duration of the estim
                 estimExecutor.submit(() -> {
                     try {
                         runEstim();
-                        lastEstimTime = currentTime;
                         estimRunnning = false;
                     } catch (IOException | InterruptedException e) {
                         LOGGER.error("Exception while running estim: {}", currentTime, e.toString());
