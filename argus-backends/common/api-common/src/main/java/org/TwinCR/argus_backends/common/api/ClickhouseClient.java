@@ -106,7 +106,7 @@ public class ClickhouseClient {
     }
 
     /**
-     * Values of `topic` in [minTime, maxTime). With `initialValues`, also the latest value of each id before `minTime`,
+     * Values of `topic` in [minTime, maxTime). With `initialValues`, also the latest value of each id at or before `minTime`,
      * timestamped at `minTime`, so that a value only published on change is drawn from the window start. This scans the
      * whole history before `minTime` which has a cost, so request it for one window only when fetching the history in chunks.
      */
@@ -133,10 +133,10 @@ public class ClickhouseClient {
             "SELECT id, value AS v, " + timeField + " AS t FROM " + fullTableName + " " +
             "WHERE " + topicFilter + " AND " + timeField + " >= " + minTime + " AND " + timeField + " < " + maxTime;
         if (initialValues) {
-            // Latest value in [0, minTime) (timestamped at minTime)
+            // Latest value in [0, minTime] (timestamped at minTime)
             window =
                 "SELECT id, argMax(value, " + timeField + ") AS v, toFloat64(" + minTime + ") AS t FROM " + fullTableName + " " +
-                "WHERE " + topicFilter + " AND " + timeField + " < " + minTime + " GROUP BY id " +
+                "WHERE " + topicFilter + " AND " + timeField + " <= " + minTime + " GROUP BY id " +
                 "UNION ALL " + window;
         }
         String query = "SELECT id, v AS value, t AS " + timeField + " FROM (" + window + ") ORDER BY " + timeField + " FORMAT JSON";

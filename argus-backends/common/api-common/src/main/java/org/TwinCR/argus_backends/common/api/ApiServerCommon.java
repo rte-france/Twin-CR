@@ -1238,7 +1238,7 @@ public abstract class ApiServerCommon {
         @Parameter(name = "min", in = ParameterIn.QUERY, required = true, description = "Start of time range")
         @Parameter(name = "max", in = ParameterIn.QUERY, required = true, description = "End of time range")
         @Parameter(name = "initial_values", in = ParameterIn.QUERY, required = false,
-            description = "If true, also return the latest value of each id before min, timestamped at min (default false)")
+            description = "If true, also return the latest value of each id at or before min, timestamped at min (default false)")
         @ApiResponse(responseCode = "200", description = "JSON array of historical samples")
         @ApiResponse(responseCode = "400", description = "Invalid min/max parameters")
         @Override

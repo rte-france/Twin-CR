@@ -30,6 +30,7 @@ import { makeBackendClient } from "@/services/backend";
 import { listen } from "@tauri-apps/api/event";
 import { useAppMode } from "@/hooks/useAppMode";
 import { SimulationTime } from "@/services/time";
+import { pruneHistory } from "../history";
 
 /** An estimation history or live item, as a chart point. */
 const estimPoint = (item: EstimItem): GmSseData => ({
@@ -119,6 +120,10 @@ export const CurveViewer: Component<CurveViewerProps> = (props) => {
       ...new Set(selectedItems.filter((i) => i.isEstim).map((i) => i.topic)),
     ];
 
+    /** Points received and not yet merged into the history (see `appendToHistory`). */
+    let pending: GmSseData[] = [];
+    let flushTimer: ReturnType<typeof setTimeout> | undefined;
+
     const program = Effect.gen(function* () {
       const WINDOW_SIZE = 200;
       const HISTORY_BUFFER = 6 * 3600;
@@ -134,14 +139,26 @@ export const CurveViewer: Component<CurveViewerProps> = (props) => {
       const selectedIds = new Set(selectedItems.map((item) => getUniqueKey(item)));
       const isSelected = (entry: GmSseData) => selectedIds.has(entry.id);
 
-      /** Appends `entries` and drops the points older than the history buffer. */
-      const appendToHistory = (entries: GmSseData[], now = currentTime()) =>
-        setLatestHistoryBatch((prev) => {
-          const minTime = now - WINDOW_SIZE - HISTORY_BUFFER;
-          return [...prev, ...entries.filter(isSelected)].filter(
-            (e) => e.time >= minTime,
-          );
-        });
+      /** Merges the pending points into the history and drops those older than the history buffer. */
+      const flushHistory = () => {
+        flushTimer = undefined;
+        const entries = pending;
+        pending = [];
+        setLatestHistoryBatch((prev) =>
+          pruneHistory([prev, entries], currentTime() - WINDOW_SIZE - HISTORY_BUFFER),
+        );
+      };
+
+      /**
+       * Adds `entries` to the history. Merged at most every 50 ms (each merge copies the whole history), not per
+       * response or live point. A timer, not requestAnimationFrame, which stops while the window is hidden.
+       */
+      const appendToHistory = (entries: GmSseData[]) => {
+        for (const e of entries) {
+          if (isSelected(e)) pending.push(e);
+        }
+        flushTimer ??= setTimeout(flushHistory, 50);
+      };
 
       /**
        * Fetches the history at startup, in chunks from the most recent to the oldest, so that the visible window is drawn before the whole buffer is loaded.
@@ -188,7 +205,7 @@ export const CurveViewer: Component<CurveViewerProps> = (props) => {
           chunks,
           (chunk) => Effect.all(
             fetchChunk(chunk).map((task) =>
-              task.pipe(Effect.tap((entries) => appendToHistory(entries, now))),
+              task.pipe(Effect.tap((entries) => appendToHistory(entries))),
             ),
             { concurrency: 5 },
           ),
@@ -262,6 +279,8 @@ export const CurveViewer: Component<CurveViewerProps> = (props) => {
 
     onCleanup(() => {
       cancel();
+      clearTimeout(flushTimer);
+      pending = [];
       batch(() => {
         setLatestHistoryBatch([]);
         setCurrentTime(0);
