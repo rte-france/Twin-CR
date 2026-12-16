@@ -1237,6 +1237,8 @@ public abstract class ApiServerCommon {
         @Parameter(name = "topic", in = ParameterIn.PATH, required = true, description = "Topic to query")
         @Parameter(name = "min", in = ParameterIn.QUERY, required = true, description = "Start of time range")
         @Parameter(name = "max", in = ParameterIn.QUERY, required = true, description = "End of time range")
+        @Parameter(name = "initial_values", in = ParameterIn.QUERY, required = false,
+            description = "If true, also return the latest value of each id at or before min, timestamped at min (default false)")
         @ApiResponse(responseCode = "200", description = "JSON array of historical samples")
         @ApiResponse(responseCode = "400", description = "Invalid min/max parameters")
         @Override
@@ -1249,10 +1251,22 @@ public abstract class ApiServerCommon {
             String topic = target.substring("/history/".length());
 
             Map<String, String> params = splitQuery(req.getQueryString());
-            double min = Double.parseDouble(params.get("min"));
-            double max = Double.parseDouble(params.get("max"));
+            double min;
+            double max;
+            try {
+                min = Double.parseDouble(params.get("min"));
+                max = Double.parseDouble(params.get("max"));
+                if (!Double.isFinite(min) || !Double.isFinite(max)) {
+                    throw new NumberFormatException();
+                }
+            } catch (NumberFormatException | NullPointerException e) {
+                respondError(resp, 400, "Invalid min/max parameters");
+                return;
+            }
 
-            String json = clickhouseClient.queryHistory(topic, min, max);
+            boolean initialValues = Boolean.parseBoolean(params.get("initial_values"));
+
+            String json = clickhouseClient.queryHistory(topic, min, max, initialValues);
             respondjson(resp, 200, json);
         }
     }
