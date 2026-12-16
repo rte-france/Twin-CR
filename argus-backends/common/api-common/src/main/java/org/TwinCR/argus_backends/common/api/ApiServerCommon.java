@@ -1251,8 +1251,18 @@ public abstract class ApiServerCommon {
             String topic = target.substring("/history/".length());
 
             Map<String, String> params = splitQuery(req.getQueryString());
-            double min = Double.parseDouble(params.get("min"));
-            double max = Double.parseDouble(params.get("max"));
+            double min;
+            double max;
+            try {
+                min = Double.parseDouble(params.get("min"));
+                max = Double.parseDouble(params.get("max"));
+                if (!Double.isFinite(min) || !Double.isFinite(max)) {
+                    throw new NumberFormatException();
+                }
+            } catch (NumberFormatException | NullPointerException e) {
+                respondError(resp, 400, "Invalid min/max parameters");
+                return;
+            }
 
             boolean initialValues = Boolean.parseBoolean(params.get("initial_values"));
 
