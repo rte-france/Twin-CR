@@ -593,28 +593,8 @@ print("\n".join(sorted(item["release"] for item in versions
     rm -f "$versions_file"
 
     if [ ${#release_archives[@]} -eq 0 ]; then
-        if [ -n "$available_versions" ]; then
-            printf 'Versions Dynawo disponibles dans Garage :\n%s\n' "$available_versions"
-        else
-            echo "Aucune version Dynawo disponible dans Garage."
-        fi
-        if [ ! -t 0 ]; then
-            err "A terminal is required to choose the Dynawo version to assign"
-            garage_restore
-            return 1
-        fi
-        while true; do
-            read -r -p "Version à assigner (X.Y.Z) : " release || {
-                err "Could not read the Dynawo version"
-                garage_restore
-                return 1
-            }
-            if [[ "$release" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-                release="$release_prefix$release"
-                break
-            fi
-            warn "Invalid version; enter a version in X.Y.Z format"
-        done
+        release="$release_prefix$DYNAWO_VERSION"
+        info "Using Dynawo release $release"
         release_archives=("generated")
     fi
 
