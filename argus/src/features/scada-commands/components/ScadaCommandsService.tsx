@@ -11,32 +11,11 @@ import { createLogService } from "@/utils/createLogService";
 export interface ScadaCommandEvent {
   command: string;
   command_source: string;
-  time?: number;
+  time: number;
 }
 
 export const ScadaCommandsService = createLogService<ScadaCommandEvent>({
   historyEndpoint: "/history-scada-commands",
   sseEndpoint: "/sub-scada-commands",
-  normalizeEvent: (event) => {
-    if (typeof event !== "object" || event === null || Array.isArray(event)) {
-      return null;
-    }
-
-    const data = event as Record<string, unknown>;
-    return {
-      // History rows already contain a serialized command. Live SSE messages
-      // contain the raw control payload, which must be serialized for display.
-      command:
-        typeof data.command === "string" ? data.command : JSON.stringify(data),
-      command_source:
-        typeof data.command_source === "string" ? data.command_source : "",
-      time:
-        typeof data.time === "number" &&
-        Number.isFinite(data.time) &&
-        data.time >= 0
-          ? data.time
-          : undefined,
-    };
-  },
   getKey: (e) => `${e.time}-${e.command_source}-${e.command}`,
 });

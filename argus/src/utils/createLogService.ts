@@ -13,14 +13,13 @@ import { GmClient } from "@/services/game-master/service";
 import { TimeClient } from "@/services/time";
 
 export interface BaseEvent {
-  time?: number;
+  time: number;
 }
 
 export interface LogServiceConfig<T> {
   historyEndpoint: string;
   sseEndpoint: string;
   getKey: (event: T) => string;
-  normalizeEvent?: (event: unknown) => T | null;
 }
 
 export function createLogService<T extends BaseEvent>(
@@ -28,8 +27,6 @@ export function createLogService<T extends BaseEvent>(
 ) {
   const [events, setEvents] = createSignal<T[]>([]);
   let cancelStream: (() => void) | null = null;
-  const normalizeEvent =
-    config.normalizeEvent ?? ((event: unknown) => event as T);
 
   return {
     get events() {
@@ -51,10 +48,7 @@ export function createLogService<T extends BaseEvent>(
             );
 
             const eventsMap = new Map(
-              historyData
-                .map(normalizeEvent)
-                .filter((item): item is T => item !== null)
-                .map((item) => [config.getKey(item), item]),
+              historyData.map((item) => [config.getKey(item), item]),
             );
 
             setEvents(Array.from(eventsMap.values()));
@@ -72,7 +66,7 @@ export function createLogService<T extends BaseEvent>(
 
         yield* Stream.runForEach(stream, (rawData) =>
           Effect.sync(() => {
-            let parsedData: unknown;
+            let parsedData: T;
             if (typeof rawData === "string") {
               try {
                 const cleanString = rawData.replace(/^data:\s*/, "");
@@ -84,15 +78,12 @@ export function createLogService<T extends BaseEvent>(
               parsedData = rawData;
             }
 
-            const event = normalizeEvent(parsedData);
-            if (event === null) return;
-
             setEvents((prev) => {
-              const newKey = config.getKey(event);
+              const newKey = config.getKey(parsedData);
               if (prev.some((p) => config.getKey(p) === newKey)) {
                 return prev;
               }
-              return [...prev, event];
+              return [...prev, parsedData];
             });
           }),
         );

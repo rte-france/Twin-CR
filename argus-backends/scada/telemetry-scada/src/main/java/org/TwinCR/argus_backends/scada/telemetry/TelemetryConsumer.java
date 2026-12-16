@@ -285,7 +285,7 @@ public class TelemetryConsumer extends TelemetryConsumerCommon {
         forwarder.subscribe("Dynawo.Constraints");
         // HMI.<location>.> subscription common with dispatcher to avoid lagging on synchronized called during state estimation
         forwarder.subscribe(subjectPrefix() + ".>");
-        forwarder.subscribe("HMIControl.>");
+        forwarder.subscribe("HMIControl.>", msg -> bridge.forward(msg.getSubject(), toCommandRow(msg, currentTime)));
         forwarder.subscribe("time");
 
         Dispatcher clock = conn.createDispatcher(msg -> {
