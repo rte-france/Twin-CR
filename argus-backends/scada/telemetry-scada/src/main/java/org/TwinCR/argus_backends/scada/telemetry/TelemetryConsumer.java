@@ -177,15 +177,6 @@ public class TelemetryConsumer extends TelemetryConsumerCommon {
             }
 
             measurement = TiMapping.libelle2Measurement.get(id);
-            if (measurement == null) {
-                // Legacy telemetry ids (e.g. NETWORK_L4021-4032_P1_value) do not always match the
-                // measurement extension ids in the network (e.g. "L4021-4032 1 P"); use the alias
-                // bridge built at startup when the direct lookup misses
-                String alias = TiMapping.mapWireId2MeasurementId.get(id);
-                if (alias != null) {
-                    measurement = TiMapping.libelle2Measurement.get(alias);
-                }
-            }
             discreteMeasurement = TiMapping.libelle2DiscreteMeasurement.get(id);
         }
         updatedMeasurements.add(id);
@@ -209,7 +200,13 @@ public class TelemetryConsumer extends TelemetryConsumerCommon {
                 switch (t.value) {
                     case Value.BoolValue b -> discreteMeasurement.setValue(b.value());
                     case Value.IntValue i -> discreteMeasurement.setValue(i.value());
-                    case Value.DoubleValue d -> LOGGER.warn("Unexpected double value for discrete measurement: " + d.value());
+                    case Value.DoubleValue d -> {
+                        if (discreteMeasurement.getType() == DiscreteMeasurement.Type.TAP_POSITION) {
+                            discreteMeasurement.setValue((int) Math.round(d.value()));  // Dynawo publishes the tap positions as doubles
+                        } else {
+                            LOGGER.warn("Unexpected double value for discrete measurement: " + d.value());
+                        }
+                    }
                 }
                 discreteMeasurement.setValid(validity);
             }
