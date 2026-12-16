@@ -41,6 +41,21 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class EstimLauncher implements StateEstimationProvider {
     private static final Logger LOGGER = LoggerFactory.getLogger(EstimLauncher.class);
 
+    /**
+     * Estim needs French substations, identified by their country and their paysCvg property (missing from the non-RTE
+     * cases). If there are none, consider the whole network as French.
+     */
+    private static void ensureFrenchSubstations(Network network) {
+        if (network.getSubstationStream().anyMatch(s -> "FRANCE".equals(s.getProperty("paysCvg")))) {
+            return;
+        }
+        LOGGER.warn("No substation with paysCvg=FRANCE, setting the country of all substations to France for the state estimation");
+        network.getSubstationStream().forEach(s -> {
+            s.setCountry(Country.FR);
+            s.setProperty("paysCvg", "FRANCE");
+        });
+    }
+
     @Override
     public void runEstim(Network network) throws IOException, InterruptedException {
         launch(network, true);
@@ -62,6 +77,7 @@ public final class EstimLauncher implements StateEstimationProvider {
         EstimConfig config = EstimConfig.fromPropertyFile();
         config.setLockOnWrite(false);
         EstimProvider provider = new EstimProvider(config);
+        ensureFrenchSubstations(network);
         EstimResult result = provider.runAsync(network, computationManager, VariantManagerConstants.INITIAL_VARIANT_ID, EstimParameters.load())
                 .join();
 
@@ -176,6 +192,7 @@ public final class EstimLauncher implements StateEstimationProvider {
         });
         LOGGER.debug("Removed {} fictitious nodes with a total active power of {} and a total reactive power of {}", nbFict.get(), p0.get(), q0.get());
 
+        ensureFrenchSubstations(network);
         EstimResult result = provider.runAsync(network, computationManager, VariantManagerConstants.INITIAL_VARIANT_ID, EstimParameters.load())
                 .join();
 
