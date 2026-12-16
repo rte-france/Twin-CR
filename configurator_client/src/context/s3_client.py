@@ -97,20 +97,18 @@ class S3_Client(Context_Client):
             config = toml.load(tmp_config.name)
         dynawo_version = config["master"]["dynawo_version"]
         dynawo_key = self.get_key_from_version(dynawo_version)
-        version_prefix = dynawo_key.rsplit("/", 1)[0]
-        for file_name, key in (
-            ("dynawo.zip", dynawo_key),
-            ("metadata.zip", f"{version_prefix}/metadata.zip"),
-        ):
-            self.logger.info(f"Downloading {file_name} for {dynawo_version}")
-            archive_data = self.s3.get_object(Bucket=ARCHIVE_BUCKET, Key=key)
-            contents = archive_data["Body"].read()
+        try:
+            self.logger.info(f"Downloading {dynawo_version}")
+            dynawo_zip_data = self.s3.get_object(Bucket=ARCHIVE_BUCKET, Key=dynawo_key)
+            self.logger.info(f"Uploading to clickhouse {dynawo_version}")
+            contents = dynawo_zip_data["Body"].read()
             clickhouse_client.insert(
                 f"{simulation_id}.InputFiles",
-                [(file_name, contents)],
+                [("dynawo.zip", contents)],
                 column_names=["input_file", "content"]
             )
-            self.logger.info(f"Uploaded {file_name} to ClickHouse")
+        except Exception as e:
+            self.logger.error(e)
 
     def get_context_prefix(self, context_id):
         return f"CONTEXTS/{context_id}/DATA/"

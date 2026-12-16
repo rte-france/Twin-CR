@@ -582,45 +582,37 @@ void ClickHouseLogger::fetch_input_files_from_simulation_id(const std::string& s
     }
 
     const auto archive_path = out_dir / "dynawo.zip";
-    const auto metadata_archive_path = out_dir / "metadata.zip";
     if (!std::filesystem::is_regular_file(archive_path)) {
         throw std::runtime_error("Dynawo archive not found: " + archive_path.string());
-    }
-    if (!std::filesystem::is_regular_file(metadata_archive_path)) {
-        throw std::runtime_error("Dynawo metadata archive not found: " + metadata_archive_path.string());
     }
 
     const auto dynawo_dir = out_dir / version_path;
     std::filesystem::create_directories(dynawo_dir);
 
-    const auto extract_archive = [&dynawo_dir](const std::filesystem::path& path) {
-        std::vector<std::string> command = {"unzip", "-o", "-q", path.string(), "-d", dynawo_dir.string()};
-        std::vector<char*> arguments;
-        arguments.reserve(command.size() + 1);
-        for (auto& argument : command) {
-            arguments.push_back(argument.data());
-        }
-        arguments.push_back(nullptr);
+    std::vector<std::string> command = {"unzip", "-o", "-q", archive_path.string(), "-d", dynawo_dir.string()};
+    std::vector<char*> arguments;
+    arguments.reserve(command.size() + 1);
+    for (auto& argument : command) {
+        arguments.push_back(argument.data());
+    }
+    arguments.push_back(nullptr);
 
-        pid_t unzip_process;
-        const int spawn_status = posix_spawnp(&unzip_process, arguments[0], nullptr, nullptr, arguments.data(), environ);
-        if (spawn_status != 0) {
-            throw std::system_error(spawn_status, std::generic_category(), "Failed to start unzip");
-        }
+    pid_t unzip_process;
+    const int spawn_status = posix_spawnp(&unzip_process, arguments[0], nullptr, nullptr, arguments.data(), environ);
+    if (spawn_status != 0) {
+        throw std::system_error(spawn_status, std::generic_category(), "Failed to start unzip");
+    }
 
-        int unzip_status;
-        while (waitpid(unzip_process, &unzip_status, 0) == -1) {
-            if (errno != EINTR) {
-                throw std::system_error(errno, std::generic_category(), "Failed waiting for unzip");
-            }
+    int unzip_status;
+    while (waitpid(unzip_process, &unzip_status, 0) == -1) {
+        if (errno != EINTR) {
+            throw std::system_error(errno, std::generic_category(), "Failed waiting for unzip");
         }
-        if (!WIFEXITED(unzip_status) || WEXITSTATUS(unzip_status) != 0) {
-            throw std::runtime_error("Failed to extract Dynawo archive: " + path.string());
-        }
-    };
+    }
+    if (!WIFEXITED(unzip_status) || WEXITSTATUS(unzip_status) != 0) {
+        throw std::runtime_error("Failed to extract Dynawo archive: " + archive_path.string());
+    }
 
-    extract_archive(archive_path);
-    extract_archive(metadata_archive_path);
     const auto dynawo_script = dynawo_dir / "dynawo.sh";
     if (!std::filesystem::is_regular_file(dynawo_script)) {
         throw std::runtime_error("Dynawo executable not found after extraction: " + dynawo_script.string());
