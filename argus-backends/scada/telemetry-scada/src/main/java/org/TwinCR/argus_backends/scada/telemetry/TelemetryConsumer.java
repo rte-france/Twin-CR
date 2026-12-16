@@ -48,7 +48,7 @@ public class TelemetryConsumer extends TelemetryConsumerCommon {
     private final Map<String, Double> mapMeasurementId2LastUpdateTime = new ConcurrentHashMap<>();
     private volatile double currentTime = 0;
     private final double estimPeriod;
-    private double lastEstimTime = 0;
+    private volatile double lastEstimTime = 0;  // Start of the last periodic estim
     private boolean estimRunnning = false;
     private final ExecutorService estimExecutor = Executors.newSingleThreadExecutor();
     private final Set<String> mappingNotFound = Collections.synchronizedSet(new HashSet<>());
@@ -177,15 +177,6 @@ public class TelemetryConsumer extends TelemetryConsumerCommon {
             }
 
             measurement = TiMapping.libelle2Measurement.get(id);
-            if (measurement == null) {
-                // Legacy telemetry ids (e.g. NETWORK_L4021-4032_P1_value) do not always match the
-                // measurement extension ids in the network (e.g. "L4021-4032 1 P"); use the alias
-                // bridge built at startup when the direct lookup misses
-                String alias = TiMapping.mapWireId2MeasurementId.get(id);
-                if (alias != null) {
-                    measurement = TiMapping.libelle2Measurement.get(alias);
-                }
-            }
             discreteMeasurement = TiMapping.libelle2DiscreteMeasurement.get(id);
         }
         updatedMeasurements.add(id);
@@ -209,7 +200,13 @@ public class TelemetryConsumer extends TelemetryConsumerCommon {
                 switch (t.value) {
                     case Value.BoolValue b -> discreteMeasurement.setValue(b.value());
                     case Value.IntValue i -> discreteMeasurement.setValue(i.value());
-                    case Value.DoubleValue d -> LOGGER.warn("Unexpected double value for discrete measurement: " + d.value());
+                    case Value.DoubleValue d -> {
+                        if (discreteMeasurement.getType() == DiscreteMeasurement.Type.TAP_POSITION) {
+                            discreteMeasurement.setValue((int) Math.round(d.value()));  // Dynawo publishes the tap positions as doubles
+                        } else {
+                            LOGGER.warn("Unexpected double value for discrete measurement: " + d.value());
+                        }
+                    }
                 }
                 discreteMeasurement.setValid(validity);
             }
@@ -285,7 +282,7 @@ public class TelemetryConsumer extends TelemetryConsumerCommon {
         forwarder.subscribe("Dynawo.Constraints");
         // HMI.<location>.> subscription common with dispatcher to avoid lagging on synchronized called during state estimation
         forwarder.subscribe(subjectPrefix() + ".>");
-        forwarder.subscribe("HMIControl.>");
+        forwarder.subscribe("HMIControl.>", msg -> bridge.forward(msg.getSubject(), toCommandRow(msg, currentTime)));
         forwarder.subscribe("time");
 
         Dispatcher clock = conn.createDispatcher(msg -> {
@@ -303,10 +300,10 @@ public class TelemetryConsumer extends TelemetryConsumerCommon {
             if (currentTime >= nextEstimTime && !estimRunnning) {
                 LOGGER.info("At time {}, launching state estim", currentTime);
                 estimRunnning = true;
+                lastEstimTime = currentTime;  // Start time, so that the period does not depend on the duration of the estim
                 estimExecutor.submit(() -> {
                     try {
                         runEstim();
-                        lastEstimTime = currentTime;
                         estimRunnning = false;
                     } catch (IOException | InterruptedException e) {
                         LOGGER.error("Exception while running estim: {}", currentTime, e.toString());

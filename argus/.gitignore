@@ -4,3 +4,6 @@ build
 src-tauri/binaries
 
 build/
+
+# Also prevents tailwind from scanning them (its parser fails on AppImages)
+*.AppImage

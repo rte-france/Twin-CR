@@ -11,16 +11,21 @@ package org.TwinCR.argus_backends.scada.gridmodel;
 import com.fasterxml.jackson.databind.MappingIterator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.powsybl.commons.extensions.Extendable;
+import com.powsybl.iidm.network.Battery;
 import com.powsybl.iidm.network.Branch;
 import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Connectable;
+import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Injection;
+import com.powsybl.iidm.network.TapChanger;
 import com.powsybl.iidm.network.Terminal;
 import com.powsybl.iidm.network.ThreeSides;
 import com.powsybl.iidm.network.ThreeWindingsTransformer;
+import com.powsybl.iidm.network.TwoWindingsTransformer;
 import com.powsybl.iidm.network.extensions.DiscreteMeasurement;
 import com.powsybl.iidm.network.extensions.DiscreteMeasurements;
+import com.powsybl.iidm.network.extensions.DiscreteMeasurementsAdder;
 import com.powsybl.iidm.network.extensions.Measurement;
 import com.powsybl.iidm.network.extensions.MeasurementAdder;
 import com.powsybl.iidm.network.extensions.Measurements;
@@ -46,13 +51,15 @@ public class TiMapping {
     private static final Logger LOGGER = LoggerFactory.getLogger(TiMapping.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
+    // Standard deviations of the fake measurements
+    private static final double POWER_STANDARD_DEVIATION = 25.0;  // MW or MVAr
+    private static final double VOLTAGE_STANDARD_DEVIATION = 5.0;  // kV
+
     public static Map<String, Ti> mapTase2_2_TI = new HashMap<>();
     public static Map<String, Ti> mapId_2_Output = new HashMap<>();
     public static Map<String, Measurement> libelle2Measurement = new HashMap<>();
     public static Set<String> initiallyInvalidMeasurements = new HashSet<>();
     public static Map<String, DiscreteMeasurement> libelle2DiscreteMeasurement = new HashMap<>();
-    // Simulator wire ids (e.g. NETWORK_L4021-4032_P1_value) -> measurement extension ids (e.g. "L4021-4032 1 P")
-    public static Map<String, String> mapWireId2MeasurementId = new HashMap<>();
 
     public static void buildMeasurementsMap() {
         for (Connectable<?> obj: GridModel.network.getConnectables()) {
@@ -124,56 +131,6 @@ public class TiMapping {
             }
         }
         LOGGER.info("{} TI without a tase2 field (of which {} OM)", nbNok, nbNokOM);
-
-        // Bridge legacy simulator wire ids to measurement extension ids so that telemetry
-        // messages can refresh the measurements displayed on the single line diagrams
-        buildWireIdAliases();
-        LOGGER.info("=== Wire-id aliases: {} of {} legacy TI ids bridge to measurement extensions",
-            mapWireId2MeasurementId.size(), mapId_2_Output.size());
-    }
-
-    /**
-     * For each legacy TI (no tase2 field), try to find the measurement extension in the network
-     * corresponding to the equipment it describes. The extension ids follow the convention
-     * "&lt;equipmentId&gt; &lt;side&gt; &lt;kind&gt;" (e.g. "L4021-4032 1 P") or "&lt;equipmentId&gt; &lt;kind&gt;"
-     * (e.g. "4032_401 U") when no side applies, while TI ids are simulator wire ids
-     * (e.g. NETWORK_L4021-4032_P1_value) carrying the side as a word (ONE/TWO/THREE).
-     */
-    private static void buildWireIdAliases() {
-        for (Map.Entry<String, Ti> entry : mapId_2_Output.entrySet()) {
-            Ti ti = entry.getValue();
-            String equipmentId = ti.equipmentId();
-            String kind = ti.kind();
-            if (equipmentId == null || kind == null) {
-                continue;
-            }
-            String side = ti.side();
-            String sideNumber = null;
-            if (side != null) {
-                sideNumber = switch (side) {
-                    case "ONE" -> "1";
-                    case "TWO" -> "2";
-                    case "THREE" -> "3";
-                    default -> side;
-                };
-            }
-            String libelle = null;
-            if (sideNumber != null && !sideNumber.isEmpty()) {
-                String withSide = equipmentId + " " + sideNumber + " " + kind;
-                if (libelle2Measurement.containsKey(withSide)) {
-                    libelle = withSide;
-                }
-            }
-            if (libelle == null) {
-                String withoutSide = equipmentId + " " + kind;
-                if (libelle2Measurement.containsKey(withoutSide)) {
-                    libelle = withoutSide;
-                }
-            }
-            if (libelle != null) {
-                mapWireId2MeasurementId.put(entry.getKey(), libelle);
-            }
-        }
     }
 
     private static List<Ti> parse(Path name) {
@@ -196,9 +153,12 @@ public class TiMapping {
             String id = scadaOutput.id();
             String equipmentId = scadaOutput.equipmentId();
             String kind = scadaOutput.kind();
-            if (id == null || equipmentId == null || kind == null) {
+            if (scadaOutput.tase2() != null) {
                 LOGGER.warn("Addition of fake measurements only works on the legacy format (when no tase mapping is included)");
                 return;
+            }
+            if (id == null || equipmentId == null || kind == null) {
+                continue;  // Not related to an equipment of the network (e.g. OmegaRef)
             }
 
             String side = scadaOutput.side();
@@ -206,6 +166,13 @@ public class TiMapping {
             Identifiable<?> identifiable = GridModel.network.getIdentifiable(equipmentId);
 
             if (!(identifiable instanceof Extendable<?> extendable) || !(identifiable instanceof Connectable<?>)) {
+                continue;
+            }
+
+            if (kind.equals("tap")) {
+                if (identifiable instanceof TwoWindingsTransformer transformer) {
+                    addTapMeasurement(transformer, id);
+                }
                 continue;
             }
 
@@ -239,6 +206,28 @@ public class TiMapping {
             }
         }
     }
+
+    private static void addTapMeasurement(TwoWindingsTransformer transformer, String id) {
+        // Same choice as in GridModel.updatePhysicalValue: the phase tap changer when there are both
+        boolean isPhase = transformer.getPhaseTapChanger() != null;
+        TapChanger<?, ?, ?, ?> tapChanger = isPhase ? transformer.getPhaseTapChanger() : transformer.getRatioTapChanger();
+        if (tapChanger == null) {
+            return;
+        }
+
+        DiscreteMeasurements<?> measurements = (DiscreteMeasurements<?>) transformer.getExtension(DiscreteMeasurements.class);
+        if (measurements == null) {
+            measurements = (DiscreteMeasurements<?>) transformer.newExtension(DiscreteMeasurementsAdder.class).add();
+        }
+        measurements.newDiscreteMeasurement()
+            .setId(id)
+            .setType(DiscreteMeasurement.Type.TAP_POSITION)
+            .setTapChanger(isPhase ? DiscreteMeasurement.TapChanger.PHASE_TAP_CHANGER : DiscreteMeasurement.TapChanger.RATIO_TAP_CHANGER)
+            .setValue(tapChanger.getTapPosition())
+            .setValid(true)
+            .add();
+    }
+
     private static void addTerminalMeasurement(
             Measurements<?> measurements,
             String id,
@@ -248,16 +237,21 @@ public class TiMapping {
 
         double p = terminal.getP();
         double q = terminal.getQ();
+        if (terminal.getConnectable() instanceof Generator || terminal.getConnectable() instanceof Battery) {
+            // Measurements (and telemetry) are in generator convention, terminals in load convention
+            p = -p;
+            q = -q;
+        }
 
         Bus bus = terminal.getBusView().getBus();
         double v = bus != null ? bus.getV() : Double.NaN;
 
         if (kind.equals("P")) {
-            addMeasurement(measurements, id, Measurement.Type.ACTIVE_POWER, p, side);
+            addMeasurement(measurements, id, Measurement.Type.ACTIVE_POWER, p, POWER_STANDARD_DEVIATION, side);
         } else if (kind.equals("Q")) {
-            addMeasurement(measurements, id, Measurement.Type.REACTIVE_POWER, q, side);
+            addMeasurement(measurements, id, Measurement.Type.REACTIVE_POWER, q, POWER_STANDARD_DEVIATION, side);
         } else if (kind.equals("U")) {
-            addMeasurement(measurements, id, Measurement.Type.VOLTAGE, v, side);
+            addMeasurement(measurements, id, Measurement.Type.VOLTAGE, v, VOLTAGE_STANDARD_DEVIATION, side);
         }
     }
 
@@ -266,6 +260,7 @@ public class TiMapping {
             String id,
             Measurement.Type type,
             double value,
+            double standardDeviation,
             ThreeSides side) {
 
         boolean valid = !Double.isNaN(value);
@@ -274,7 +269,7 @@ public class TiMapping {
                 .setId(id)
                 .setType(type)
                 .setValue(value)
-                .setStandardDeviation(0.0)
+                .setStandardDeviation(standardDeviation)
                 .setValid(valid)
                 .putProperty("validity", valid ? "0" : "1");
 

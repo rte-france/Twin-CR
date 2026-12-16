@@ -136,8 +136,8 @@ public class TelemetryConsumer extends TelemetryConsumerCommon {
         forwarder.subscribe("time");
         forwarder.subscribe("Dynawo.Timeline");
         forwarder.subscribe("Dynawo.Constraints");
-        forwarder.subscribe("HMIControl.>");
-        forwarder.subscribe("GameMasterControl.>");
+        forwarder.subscribe("HMIControl.>", msg -> bridge.forward(msg.getSubject(), toCommandRow(msg, currentTime)));
+        forwarder.subscribe("GameMasterControl.>", msg -> bridge.forward(msg.getSubject(), toCommandRow(msg, currentTime)));
 
         Dispatcher clock = conn.createDispatcher(msg -> {
             try {

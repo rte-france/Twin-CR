@@ -231,9 +231,9 @@ async def start_simulation(scenario_name: str, config_path: str, scenario_id: st
 
     return simulation_id
 
-async def wait_for_simulation(timeout):
+async def wait_for_simulation(stop_time, timeout):
     """
-    Wait until the Orchestrator sends the stop signal
+    Wait until the Orchestrator sends the stop signal, after asking it to stop once stop_time (simulation time) is passed
     """
     nc = NATS()
     await nc.connect(NATS_URL)
@@ -241,9 +241,20 @@ async def wait_for_simulation(timeout):
     future = asyncio.get_event_loop().create_future()
     async def handler(msg):
         print(f"Received stop signal: {msg}")
-        future.set_result(True)
+        if not future.done():
+            future.set_result(True)
+
+    stop_requested = False
+    async def time_handler(msg):
+        nonlocal stop_requested
+        # Strictly after stop_time, so that all the results up to stop_time (included) are published
+        if not stop_requested and json.loads(msg.data)["current_time"] > stop_time:
+            stop_requested = True
+            print(f"Stopping simulation after {stop_time} s")
+            await nc.publish("GameMasterControl.nrt", json.dumps({"command": "stop"}).encode())
 
     sub = await nc.subscribe("stop", cb=handler)
+    time_sub = await nc.subscribe("time", cb=time_handler)
 
     try:
         await asyncio.wait_for(future, timeout)
@@ -251,6 +262,7 @@ async def wait_for_simulation(timeout):
         print("Simulation timeout")  # Don't raise error as it might be expected (some simulations never finish, and Nordic hangs at the end)
 
     await sub.unsubscribe()
+    await time_sub.unsubscribe()
     await nc.close()
 
 
@@ -283,6 +295,7 @@ def fetch_results(sim_id: str, start_time: float, stop_time: float, variable_lis
     return df
 
 
+# stop_time: simulation time at which the simulation is stopped (if its .jobs does not end before), and end of the compared results
 SCENARIOS = [
     {
         "scenario_name": "4Bus_filesystem_nrt",
@@ -342,7 +355,7 @@ async def test_simulation_scenario(compose_environment):
         simulation_id = await start_simulation_filesystem(config_path)
     else:
         simulation_id = await start_simulation(scenario_name, config_path, scenario["scenario_id"])
-    await wait_for_simulation(timeout = scenario["timeout"])
+    await wait_for_simulation(stop_time = scenario["stop_time"], timeout = scenario["timeout"])
     print("Simulation ended")
     time.sleep(10)  # Ensure Clickhouse logs are published
     df = fetch_results(simulation_id, scenario["start_time"], scenario["stop_time"], scenario.get("variables", []))

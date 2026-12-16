@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -26,6 +27,7 @@ import io.nats.client.*;
 
 public abstract class TelemetryConsumerCommon {
     private static final Logger LOGGER = LoggerFactory.getLogger(TelemetryConsumerCommon.class);
+    private static final ObjectMapper MAPPER = new ObjectMapper();
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
 
     public TelemetryConsumerCommon(Connection conn, SseNatsBridge bridge) {}
@@ -42,6 +44,20 @@ public abstract class TelemetryConsumerCommon {
             } catch (Exception ignored) {
             }
         }, 60, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Format a live command as the rows of the command history (time, command, command_source), the source being
+     * defined by the NATS subject, e.g. "HMIControl.tcp_blocker" (same as in the orchestrator)
+     */
+    protected static byte[] toCommandRow(Message msg, double time) {
+        String subject = msg.getSubject();
+        return MAPPER.createObjectNode()
+            .put("time", time)
+            .put("command", new String(msg.getData(), StandardCharsets.UTF_8))
+            .put("command_source", subject.substring(subject.indexOf('.') + 1))
+            .toString()
+            .getBytes(StandardCharsets.UTF_8);
     }
 
     public abstract void updateNetwork(Optional<String> subject);
