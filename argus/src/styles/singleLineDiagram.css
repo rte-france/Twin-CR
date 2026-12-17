@@ -206,6 +206,10 @@ co-simulation of power systems.
   .sld-stale-measurement .sld-label {
     --color-fg: blue;
   }
+  /* Busbar measured voltages have no StyleProvider hook: staleness is encoded in the label position name */
+  .sld-label[id$="_95_MEASUREMENT_95_VOLTAGE_95_LABEL_95_STALE"] {
+    --color-fg: blue;
+  }
   .sld-frame {
     fill: var(--sld-background-color, transparent) !important;
   }

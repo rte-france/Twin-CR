@@ -8,3 +8,5 @@ co-simulation of power systems.
 
 /* Measurements not refreshed for more than the configured timeout are displayed in blue */
 .sld-stale-measurement .sld-label {fill: #0000ff !important;}
+/* Busbar measured voltages have no StyleProvider hook: staleness is encoded in the label position name */
+.sld-label[id$="_95_MEASUREMENT_95_VOLTAGE_95_LABEL_95_STALE"] {fill: #0000ff !important;}
