@@ -11,6 +11,31 @@
     "to": {
       "type": "string",
       "description": "Destination node of the link"
+    },
+    "fromtype": {
+      "type": "string",
+      "description": "Type of the source node"
+    },
+    "totype": {
+      "type": "string",
+      "description": "Type of the destination node"
+    },
+    "link_type": {
+      "type": "string",
+      "description": "Optional network-generator profile hint, for example station_bus or wan_iccp"
+    },
+    "profile": {
+      "type": "string",
+      "description": "Compatibility alias for link_type"
+    },
+    "backup_type": {
+      "type": "string",
+      "description": "Optional network-generator profile of a backup path of the link; needs backup_switchover"
+    },
+    "backup_switchover": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Switchover of the backup path named by backup_type, in seconds"
     }
   },
   "required": ["from", "to"]

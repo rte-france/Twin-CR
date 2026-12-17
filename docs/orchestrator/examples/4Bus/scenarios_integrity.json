@@ -1,0 +1,91 @@
+[
+    {
+        "t_start": 0,
+        "command": "change_network_characteristics",
+        "links": [],
+        "nodes": ["SCADA"],
+        "corruption_functions": [
+            {
+                "type": "plausibility_check",
+                "kinds": ["analogue"],
+                "signals": ["NETWORK_B*_U_value"],
+                "plausibility": {"min": 200, "max": 235},
+                "action": "count"
+            }
+        ]
+    },
+    {
+        "t_start": 30,
+        "command": "change_network_characteristics",
+        "links": [{"from": "substation_1", "to": "ARP_1"}],
+        "nodes": [],
+        "corruption_functions": [
+            {
+                "type": "drift",
+                "rate": 0.002,
+                "cap": 0.05,
+                "relative": true,
+                "signals": ["NETWORK_B1_U_value"],
+                "duration": 60,
+                "credibility": "credible",
+                "plausibility": {"rel_tolerance": 0.03}
+            },
+            {
+                "type": "frozen",
+                "signals": ["NETWORK_PL1_breaker1_state_value"],
+                "duration": 60
+            },
+            {
+                "type": "wrong_state",
+                "kinds": ["analogue"],
+                "signals": ["NETWORK_G1_breaker_state_value"],
+                "plausibility": {"min": 1, "max": 2},
+                "duration": 60
+            }
+        ]
+    },
+    {
+        "t_start": 100,
+        "command": "change_network_characteristics",
+        "links": [{"from": "substation_2", "to": "ARP_1"}],
+        "nodes": [],
+        "corruption_functions": [
+            {
+                "type": "gain",
+                "factor": 1.01,
+                "signals": ["NETWORK_B2_U_value"],
+                "duration": 30,
+                "credibility": "non_credible",
+                "plausibility": {"rel_tolerance": 0.03}
+            }
+        ]
+    },
+    {
+        "t_start": 140,
+        "command": "change_network_characteristics",
+        "links": [{"from": "substation_1", "to": "ARP_1"}, {"from": "substation_2", "to": "ARP_1"}],
+        "nodes": [],
+        "corruption_functions": []
+    },
+    {
+        "t_start": 160,
+        "command": "change_network_characteristics",
+        "links": [{"from": "substation_3", "to": "ARP_2"}],
+        "nodes": [],
+        "corruption_functions": [
+            {
+                "type": "pattern",
+                "pattern": "frozen_values",
+                "signals": ["NETWORK_B3_U_value", "NETWORK_L3_P_value"],
+                "duration": 120
+            }
+        ]
+    },
+    {
+        "t_start": 200,
+        "command": "change_network_characteristics",
+        "links": [{"from": "substation_3", "to": "ARP_2"}],
+        "nodes": [],
+        "corruption_functions": [{"type": "pattern", "pattern": "clear"}]
+    }
+]
