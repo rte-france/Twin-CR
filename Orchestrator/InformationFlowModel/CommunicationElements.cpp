@@ -15,6 +15,27 @@ co-simulation of power systems.
 #include <cstdlib>
 #include <memory>
 
+namespace {
+
+bool isPattern(const nlohmann::json& description) {
+    return description.is_object() && description.value("type", std::string()) == "pattern";
+}
+
+/**
+ * Description kept for a drop function. A pattern is laid over the function that the element has: its description
+ * keeps that of the function under "over", and the "clear" pattern gives it back.
+ */
+nlohmann::json describeDropFunction(const nlohmann::json& config, const nlohmann::json& previous) {
+    if (!isPattern(config)) return config;
+    nlohmann::json over = isPattern(previous) ? previous.value("over", nlohmann::json()) : previous;
+    if (config.value("pattern", std::string()) == "clear") return over;
+    nlohmann::json description = config;
+    if (!over.empty()) description["over"] = std::move(over);
+    return description;
+}
+
+}  // namespace
+
 std::recursive_mutex& CommunicationElement::stateMutex() {
     static std::recursive_mutex mutex;
     return mutex;
@@ -36,8 +57,17 @@ void CommunicationElement::setDelayFunction(const nlohmann::json::basic_json::va
     }
 
     try {
+        const double now = Orchestrator::get().getCurrentTime();
+        if (delay_function_) {
+            // A stateful function may take the new description in place and keep its state (see DelayFunction::reconfigure)
+            nlohmann::json effective = config;
+            if ((*delay_function_)->reconfigure(effective, delay_function_config_, now, mode == Mode::Execute)) {
+                if (mode == Mode::Execute) delay_function_config_ = std::move(effective);
+                return;
+            }
+        }
         // The registry (core legacy functions, bundled models or plugins) builds the function from its JSON "type"
-        ifm::FunctionContext context{streamSeed(1), Orchestrator::get().getCurrentTime()};
+        ifm::FunctionContext context{streamSeed(1), now};
         auto delay_function = ifm::DelayFunctionRegistry::get().create(config, context);
         if (mode == Mode::Execute) {
             delay_function_ = delay_function;
@@ -46,6 +76,25 @@ void CommunicationElement::setDelayFunction(const nlohmann::json::basic_json::va
     } catch (const nlohmann::detail::exception& e) {
         throw std::invalid_argument("Invalid config: " + std::string(e.what()) + " in:\n" + config.dump());
     }
+}
+
+bool CommunicationElement::clearContingencies() {
+    static const nlohmann::json clear = {{"type", "pattern"}, {"pattern", "clear"}};
+    bool changed = false;
+    // A delay function that takes patterns in place gives up those it carries; the others carry none
+    if (delay_function_ && *delay_function_) {
+        nlohmann::json effective = clear;
+        if ((*delay_function_)->reconfigure(effective, delay_function_config_, Orchestrator::get().getCurrentTime(), true) &&
+            effective != delay_function_config_) {
+            delay_function_config_ = std::move(effective);
+            changed = true;
+        }
+    }
+    if (isPattern(drop_function_config_)) {
+        setDropFunction(clear, Mode::Execute);
+        changed = true;
+    }
+    return changed;
 }
 
 void CommunicationElement::setDropFunction(const nlohmann::json::basic_json::value_type& config, Mode mode) {
@@ -58,11 +107,11 @@ void CommunicationElement::setDropFunction(const nlohmann::json::basic_json::val
     }
 
     try {
-        ifm::FunctionContext context{streamSeed(2), Orchestrator::get().getCurrentTime()};
+        ifm::FunctionContext context{streamSeed(2), Orchestrator::get().getCurrentTime(), drop_function_ ? *drop_function_ : nullptr};
         auto drop_function = ifm::DropFunctionRegistry::get().create(config, context);
         if (mode == Mode::Execute) {
             drop_function_ = drop_function;
-            drop_function_config_ = config;
+            drop_function_config_ = describeDropFunction(config, drop_function_config_);
             availability_generation_++;
             setAvailable(!drop_function->makesUnavailable());
             rescheduleAvailabilityProcess();

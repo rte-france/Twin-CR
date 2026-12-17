@@ -30,6 +30,13 @@ gtest_discover_tests(ifm_test_delay_drop_functions TEST_PREFIX "ifm." PROPERTIES
 
 set(IFM_TEST_TARGETS ifm_test_stochastic_processes ifm_test_delay_drop_functions)
 
+# 2b. The queue delay function against queueing theory and composition along paths
+add_executable(ifm_test_queueing test_queueing.cpp)
+target_include_directories(ifm_test_queueing PRIVATE ${ALL_INCLUDES})
+target_link_libraries(ifm_test_queueing PRIVATE nlohmann_json::nlohmann_json ser20 fmt::fmt-header-only GTest::gtest_main)
+gtest_discover_tests(ifm_test_queueing TEST_PREFIX "ifm." PROPERTIES LABELS ifm)
+list(APPEND IFM_TEST_TARGETS ifm_test_queueing)
+
 # 3. The plugin route: the models built as a shared library (same sources as Orchestrator/ifm-models) loaded with dlopen
 #    by a host that only contains the core registry; the host exports its symbols like orchestrator_exec does.
 #    Linux: shared library + GNU ld --dynamic-list on the host. macOS: bundle bound to the host with -bundle_loader
@@ -51,7 +58,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR APPLE)
     endif()
     target_include_directories(ifm_models_plugin_test PRIVATE ${ALL_INCLUDES} $<TARGET_PROPERTY:ser20,INTERFACE_INCLUDE_DIRECTORIES>)
     target_link_libraries(ifm_models_plugin_test PRIVATE nlohmann_json::nlohmann_json fmt::fmt-header-only)
-    target_compile_definitions(ifm_test_registry_plugin PRIVATE IFM_MODELS_PLUGIN_PATH="$<TARGET_FILE:ifm_models_plugin_test>")
+    target_compile_definitions(ifm_test_registry_plugin PRIVATE IFM_MODELS_PLUGIN_PATH="$<TARGET_FILE:ifm_models_plugin_test>" IFM_INSTALL_LIBDIR="lib")
     gtest_discover_tests(ifm_test_registry_plugin TEST_PREFIX "ifm." PROPERTIES LABELS ifm)
     list(APPEND IFM_TEST_TARGETS ifm_test_registry_plugin ifm_models_plugin_test)
 endif()
@@ -60,6 +67,19 @@ endif()
 add_executable(ifm_bench_functions EXCLUDE_FROM_ALL bench_functions.cpp)
 target_include_directories(ifm_bench_functions PRIVATE ${ALL_INCLUDES})
 target_link_libraries(ifm_bench_functions PRIVATE nlohmann_json::nlohmann_json ser20 fmt::fmt-header-only)
+
+# 5. National-scale benchmark (not a test, not built by default): make ifm_bench_national && ./ifm-models/tests/ifm_bench_national
+add_executable(ifm_bench_national EXCLUDE_FROM_ALL bench_national.cpp)
+target_include_directories(ifm_bench_national PRIVATE ${ALL_INCLUDES})
+target_link_libraries(ifm_bench_national PRIVATE nlohmann_json::nlohmann_json ser20 fmt::fmt-header-only)
+
+# 6. Combined drop functions, contingency patterns and the network generator, with the registry and the models linked in
+add_executable(ifm_test_network_generator test_network_generator.cpp ${IFM_DIR}/FunctionRegistry.cpp ${MODELS_DIR}/Register.cpp)
+target_include_directories(ifm_test_network_generator PRIVATE ${ALL_INCLUDES})
+target_link_libraries(ifm_test_network_generator PRIVATE nlohmann_json::nlohmann_json ser20 fmt::fmt-header-only spdlog GTest::gtest_main ${CMAKE_DL_LIBS})
+target_compile_definitions(ifm_test_network_generator PRIVATE IFM_INSTALL_LIBDIR="lib")
+gtest_discover_tests(ifm_test_network_generator TEST_PREFIX "ifm." PROPERTIES LABELS ifm)
+list(APPEND IFM_TEST_TARGETS ifm_test_network_generator)
 
 # Same entry point as `make dsl-tests`
 add_custom_target(ifm-tests
