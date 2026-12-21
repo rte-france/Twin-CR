@@ -11,6 +11,7 @@ co-simulation of power systems.
 
 #include <variant>
 
+#include <fmt/compile.h>
 #include <fmt/core.h>
 #include <nlohmann/json.hpp>
 
@@ -108,7 +109,7 @@ struct fmt::formatter<Value> {
     template <typename FormatContext>
     auto format(const Value& v, FormatContext& ctx) const {
         return std::visit([&](auto&& arg) {
-            return fmt::format_to(ctx.out(), "{}", arg);
+            return fmt::format_to(ctx.out(), FMT_COMPILE("{}"), arg);
         }, v.value);
     }
 };
