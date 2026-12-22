@@ -10,8 +10,8 @@ Screen every contingency with the tangent voltage norm, then run the CPF on the 
 1. Screening: for every branch outage (lines and transformers), load group increase and wind / solar generator group
    increase, the power flow and ``tangent_voltage_norm`` (see andes_voltage_indices.py) are computed, without any CPF.
    The larger the norm, the more strongly the voltages react to the stress of the case, i.e. the closer the nose.
-2. CPF: only the ``--top-count`` largest norms of each kind (branch, load group, generator group) go through the
-   continuation power flow, which gives ``max_lambda`` (the smaller, the closer to voltage collapse).
+2. CPF: only the ``--top-count`` largest norms of each kind (branch, load group, generator group), or of all the kinds
+   together with ``--top-overall``, go through the continuation power flow, which gives ``max_lambda`` (the smaller, the closer to voltage collapse).
 
 Cases whose power flow diverges after the contingency have no index: they are already collapsed, so they are listed apart
 and do not take a place in the ranking. A converged power flow whose index could not be computed is ranked first, since
@@ -51,13 +51,17 @@ RANKING_INDEX = "tangent_voltage_norm"
 DISPLAYED_COLUMNS = ["kind", "screening_rank", RANKING_INDEX, "max_lambda", "converged", "weak_bus"]
 
 
-def select_most_dangerous(screened_cases: pd.DataFrame, top_count: int) -> pd.DataFrame:
+def select_most_dangerous(screened_cases: pd.DataFrame, top_count: int, rank_overall: bool = False) -> pd.DataFrame:
     """The ``top_count`` cases of the largest ``tangent_voltage_norm`` of each kind (among the cases whose power flow
-    converged), with their ``screening_rank`` in their kind (1 = most dangerous)."""
+    converged), with their ``screening_rank`` in their kind (1 = most dangerous). With ``rank_overall``, the
+    ``top_count`` cases of all the kinds together, ranked across the kinds."""
     ranked_cases = screened_cases[screened_cases["pf_converged"]].copy()
     ranked_cases["danger"] = criticality(ranked_cases, RANKING_INDEX)
     ranked_cases = ranked_cases.sort_values("danger", ascending=False, kind="stable")
-    ranked_cases["screening_rank"] = ranked_cases.groupby("kind").cumcount() + 1
+    if rank_overall:
+        ranked_cases["screening_rank"] = np.arange(1, len(ranked_cases) + 1)
+    else:
+        ranked_cases["screening_rank"] = ranked_cases.groupby("kind").cumcount() + 1
     return ranked_cases[ranked_cases["screening_rank"] <= top_count].drop(columns="danger")
 
 
@@ -131,6 +135,9 @@ def main() -> None:
     parser.add_argument("--from-game-master", action="store_true", help="read the network from the Game Master instead")
     parser.add_argument("--iidm-url", default="http://localhost:8083/iidm")
     parser.add_argument("--top-count", type=int, default=5, help="cases per kind that go through the CPF")
+    parser.add_argument("--top-overall", action="store_true",
+                        help="--top-count is the number of cases going through the CPF in total, whatever their kind "
+                             "(default: --top-count per kind)")
     parser.add_argument("--voltage-thresh", type=float, default=300,
                         help="only the branches above this nominal voltage (kV) are contingencies, 0 for all")
     parser.add_argument("--n-jobs", type=int, default=10)
@@ -159,7 +166,7 @@ def main() -> None:
     print(f"{len(screened_cases)} cases screened, {len(diverged_cases)} with a diverged power flow "
           f"(collapsed, not ranked): {list(diverged_cases.index)}")
 
-    most_dangerous_cases = select_most_dangerous(screened_cases, arguments.top_count)
+    most_dangerous_cases = select_most_dangerous(screened_cases, arguments.top_count, arguments.top_overall)
     case_by_id = {case_id: (kind, case_id, element_ids) for kind, case_id, element_ids in cases}
     cpf_results = finder.run_cases([case_by_id[case_id] for case_id in most_dangerous_cases.index], run_cpf=True)
 

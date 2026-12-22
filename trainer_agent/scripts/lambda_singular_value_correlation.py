@@ -24,6 +24,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+plt.rcParams.update({"font.size": 16, "lines.linewidth": 1.5})
+
 OUTLIER_LAMBDA_THRESHOLD = -0.1
 
 
