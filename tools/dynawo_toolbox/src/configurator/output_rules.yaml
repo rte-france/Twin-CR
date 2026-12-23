@@ -355,7 +355,7 @@ battery:
       mapping: "regex:.*QInjPu$"
       factor: "BESScb_SNom"
   null: generator:null
-bus:
+bus:  # Bus-breaker voltage levels only (see Configurator.get_bus_breaker_buses)
   null:
     U:
       mapping: "@ID@_U_value"
@@ -363,7 +363,7 @@ bus:
     angle:
       mapping: "@ID@_phi_value"
       factor: 1
-busbar_section:
+busbar_section:  # Node-breaker voltage levels
   null: bus:null
 shunt_compensator:
   default:
