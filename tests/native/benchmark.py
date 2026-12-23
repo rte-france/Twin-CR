@@ -164,10 +164,10 @@ def main() -> int:
     steps = [updates[b] - updates[a] for a, b in zip(times, times[1:]) if a >= FIRST_REGULAR_STEP]
     percentile_95 = statistics.quantiles(steps, n=20)[-1]
     updates_per_step = args.continuous + round(args.change_rate * args.discrete)
-    # All the curves at the first step, then the updates. No step at the stop time. Times 2: Game Master and SCADA
-    expected_messages = 2 * (args.continuous + args.discrete + (args.duration - 2) * updates_per_step)
-    if args.ifm != "fixed":  # Some messages to the SCADA are lost, as configured
-        expected_messages = round(0.95 * expected_messages)
+    # All the curves at the first step, then the updates. No step at the stop time. Same number to the Game Master and the SCADA
+    expected_per_side = args.continuous + args.discrete + (args.duration - 2) * updates_per_step
+    scada_share = 1 if args.ifm == "fixed" else 0.95  # Some messages to the SCADA are lost, as configured
+    expected_messages = round((1 + scada_share) * expected_per_side)
     report(f"""
 Curves read from Dynawo      {(args.continuous + args.discrete) / PERIOD:>12,.0f} /simulated s
 Values published             {2 * updates_per_step / PERIOD:>12,.0f} /simulated s (half Game Master, half SCADA)
