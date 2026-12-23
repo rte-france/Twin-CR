@@ -11,6 +11,7 @@ co-simulation of power systems.
 #include "Information.h"
 #include "Orchestrator.h"
 
+#include <fmt/compile.h>
 #include <fmt/core.h>
 #include <spdlog/spdlog.h>
 #include <stdexcept>
@@ -214,19 +215,19 @@ void CycosimInterface::sendMeasurement(const CycosimMeasurementReceived& info) {
     );
 
     message_string_buffer_.clear();
-    fmt::format_to(std::back_inserter(message_string_buffer_),
+    fmt::format_to(std::back_inserter(message_string_buffer_), FMT_COMPILE(
 R"({{
     "id":"{}",
     "source":"{}",
     "destination":"{}",
     "value":{},
     "time":{},
-    "type":"MeasurementReceived")", info.id, info.source, info.destination, info.value, info.time_received);
+    "type":"MeasurementReceived")"), info.id, info.source, info.destination, info.value, info.time_received);
 
     if (info.tase2_data.has_value()) {
         appendTase2Field(message_string_buffer_, info.tase2_data->tase2_id, info.value, info.time_received, init_seconds_since_epoch_, info.tase2_data->cause, info.tase2_data->validity, info.tase2_data->operator_blocked, info.tase2_data->signalisation_type);
     }
-    fmt::format_to(std::back_inserter(message_string_buffer_), "}}");
+    fmt::format_to(std::back_inserter(message_string_buffer_), FMT_COMPILE("}}"));
 
     to_publish_.push_back(nlohmann::json::parse(std::string_view(message_string_buffer_.data(), message_string_buffer_.size())));
 }
@@ -237,19 +238,19 @@ void CycosimInterface::sendControl(const CycosimControlReceived& info) {
         info.id, info.destination, info.value);
 
     message_string_buffer_.clear();
-    fmt::format_to(std::back_inserter(message_string_buffer_),
+    fmt::format_to(std::back_inserter(message_string_buffer_), FMT_COMPILE(
 R"({{
     "id":"{}",
     "source":"{}",
     "destination":"{}",
     "value":{},
     "time":{},
-    "type":"ControlReceived")", info.id, info.source, info.destination, info.value, info.time_received);
+    "type":"ControlReceived")"), info.id, info.source, info.destination, info.value, info.time_received);
 
     if (info.tase2_data.has_value()) {
         appendTase2Field(message_string_buffer_, info.tase2_data->tase2_id, info.value, info.time_received, init_seconds_since_epoch_, info.tase2_data->cause, info.tase2_data->validity, info.tase2_data->operator_blocked, info.tase2_data->signalisation_type);
     }
-    fmt::format_to(std::back_inserter(message_string_buffer_), "}}");
+    fmt::format_to(std::back_inserter(message_string_buffer_), FMT_COMPILE("}}"));
 
     to_publish_.push_back(nlohmann::json::parse(std::string_view(message_string_buffer_.data(), message_string_buffer_.size())));
 }

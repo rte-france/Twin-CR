@@ -11,6 +11,7 @@ co-simulation of power systems.
 
 #include "Value.h"
 
+#include <fmt/compile.h>
 #include <fmt/core.h>
 
 namespace tase2 {
@@ -92,7 +93,7 @@ struct Tase2Extension {
 inline void appendTSField(fmt::memory_buffer& buf, const std::string& tase2_id, const Value& value, double time_sent, double init_seconds_since_epoch, int cause, int validity, bool operator_blocked) {
     IEC61850Timestamp ts = time_to_IEC61850(time_sent, init_seconds_since_epoch);
     fmt::format_to(std::back_inserter(buf),
-        R"(,"tase2":{{"tase2_id":"{}","cause":{},"validity":{},"operatorBlocked":{},"stVal":{},"ts":{},"tfos":"{:024b}"}})",
+        FMT_COMPILE(R"(,"tase2":{{"tase2_id":"{}","cause":{},"validity":{},"operatorBlocked":{},"stVal":{},"ts":{},"tfos":"{:024b}"}})"),
         tase2_id, cause, validity, operator_blocked, value, ts.seconds_since_epoch, ts.fraction_of_second);
 
     // TODO: stVal should be one bit for single point, two bits for double points
@@ -104,7 +105,7 @@ inline void appendTSField(fmt::memory_buffer& buf, const std::string& tase2_id, 
 inline void appendTMField(fmt::memory_buffer& buf, const std::string& tase2_id, const Value& value, double time_sent, double init_seconds_since_epoch, int cause, int validity, bool operator_blocked) {
     IEC61850Timestamp ts = time_to_IEC61850(time_sent, init_seconds_since_epoch);
     fmt::format_to(std::back_inserter(buf),
-        R"(,"tase2":{{"tase2_id":"{}","cause":{},"validity":{},"operatorBlocked":{},"value":{},"ts":{},"tfos":"{:024b}"}})",
+        FMT_COMPILE(R"(,"tase2":{{"tase2_id":"{}","cause":{},"validity":{},"operatorBlocked":{},"value":{},"ts":{},"tfos":"{:024b}"}})"),
         tase2_id, cause, validity, operator_blocked, value, ts.seconds_since_epoch, ts.fraction_of_second);
 
     // Below not included

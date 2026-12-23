@@ -16,6 +16,7 @@ co-simulation of power systems.
 #include <cstring>
 #include <mutex>
 
+#include <fmt/compile.h>
 #include <fmt/core.h>
 
 PerformanceBroker::PerformanceBroker(RingBuffer* ring_buffer) : ring_buffer_(ring_buffer) {
@@ -86,12 +87,12 @@ void PerformanceBroker::handleGameMasterMessage(const Message& message) {
     sanitizeNatsTopicName(sanitized_topic_string_);
 
     topic_buffer_.clear();
-    fmt::format_to(std::back_inserter(topic_buffer_), "GameMaster.{}", sanitized_topic_string_);
+    fmt::format_to(std::back_inserter(topic_buffer_), FMT_COMPILE("GameMaster.{}"), sanitized_topic_string_);
     topic_buffer_.push_back('\0');
 
     message_string_buffer_.clear();
     fmt::format_to(std::back_inserter(message_string_buffer_),
-        R"({{"id":"{}","value":{},"time":{}}})", message.id, message.value, message.time_sent);
+        FMT_COMPILE(R"({{"id":"{}","value":{},"time":{}}})"), message.id, message.value, message.time_sent);
     message_string_buffer_.push_back('\0');  // Null-termination
 
     natsConnection_PublishString(nats_connection_, topic_buffer_.data(), message_string_buffer_.data());
@@ -110,19 +111,19 @@ void PerformanceBroker::handleScadaMessage(const Message& message) {
     sanitizeNatsTopicName(sanitized_location_string_);
 
     topic_buffer_.clear();
-    fmt::format_to(std::back_inserter(topic_buffer_), "HMI.{}.{}", sanitized_location_string_, sanitized_topic_string_);
+    fmt::format_to(std::back_inserter(topic_buffer_), FMT_COMPILE("HMI.{}.{}"), sanitized_location_string_, sanitized_topic_string_);
     topic_buffer_.push_back('\0');
 
     message_string_buffer_.clear();
     fmt::format_to(std::back_inserter(message_string_buffer_),
-        R"({{"id":"{}","value":{},"time_sent":{},"time_received":{})",
+        FMT_COMPILE(R"({{"id":"{}","value":{},"time_sent":{},"time_received":{})"),
         message.id, message.value, message.time_sent, message.time_received);
 
     if (message.has_tase2) {
         appendTase2Field(message_string_buffer_, message.tase2_id, message.value, message.time_sent, init_seconds_since_epoch_, message.cause, message.validity, message.operator_blocked, message.signalisation_type);
     }
 
-    fmt::format_to(std::back_inserter(message_string_buffer_), "}}");
+    fmt::format_to(std::back_inserter(message_string_buffer_), FMT_COMPILE("}}"));
     message_string_buffer_.push_back('\0');
 
     natsConnection_PublishString(nats_connection_, topic_buffer_.data(), message_string_buffer_.data());
