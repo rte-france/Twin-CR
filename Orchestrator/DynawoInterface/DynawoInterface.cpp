@@ -12,6 +12,7 @@ co-simulation of power systems.
 #include "Orchestrator.h"
 #include "ProcessLauncher.h"
 #include "SignalHandler.h"
+#include "../utils/EnvironmentVariable.h"
 #include "../utils/JsonExtension.h"
 #include "../utils/TomlExtension.h"
 #include "Tase2.h"
@@ -92,7 +93,20 @@ subprocess_(process_launcher) {
     const auto& working_dir = Orchestrator::get().getWorkingDir();
     const auto& config = Orchestrator::get().getConfig();
 
-    my_env_dynawo_path_ = working_dir / get_or_throw<std::string>(config, {"master", "myEnvDynawo_path"});
+    const auto storage_mode = getEnvironmentVariableOrDefault("MODE", "FILESYSTEM");
+    if (storage_mode == "FILESYSTEM") {
+        my_env_dynawo_path_ = working_dir / get_or_throw<std::string>(config, {"master", "myEnvDynawo_path"});
+    } else if (storage_mode == "CLICKHOUSE") {
+        const auto dynawo_version = get_or_throw<std::string>(config, {"master", "dynawo_version"});
+        const std::filesystem::path version_path(dynawo_version);
+        if (version_path.empty() || version_path.is_absolute() || version_path.has_parent_path()) {
+            throw std::invalid_argument("Invalid Dynawo version directory: " + dynawo_version);
+        }
+        my_env_dynawo_path_ = working_dir / version_path / "dynawo.sh";
+    } else {
+        throw std::invalid_argument("Unsupported MODE: " + storage_mode + " (expected FILESYSTEM or CLICKHOUSE)");
+    }
+
     if (!std::filesystem::exists(my_env_dynawo_path_)) {
         throw std::invalid_argument(std::string("Dynawo executable path (") + my_env_dynawo_path_.c_str() + ") not found");
     }

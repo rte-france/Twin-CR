@@ -12,7 +12,9 @@ CLICKHOUSE_HOST = os.getenv("CLICKHOUSE_HOST", "localhost")
 CLICKHOUSE_PORT = int(os.getenv("CLICKHOUSE_PORT", "8123"))
 NATS_URL = os.getenv("NATS_URL", "nats://localhost:4222")
 
-BUCKET = os.getenv("BUCKET", "context-library")
+DYNAWO_FILE_NAME = "dynawo.zip"
+CONTEXT_BUCKET = os.getenv("CONTEXT_BUCKET", "context-library")
+ARCHIVE_BUCKET = os.getenv("ARCHIVE_BUCKET", "archive")
 S3_ACCESS_KEY = os.getenv("AWS_ACCESS_KEY_ID", "")
 S3_PRIVATE_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "")
 S3_ENDPOINT = os.getenv("AWS_ENDPOINT_URL_S3", "http://localhost:3900")

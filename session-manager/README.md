@@ -12,14 +12,12 @@ We describe here the installation process where the other services run with dock
     uv sync
     ```
 2. Copy the env-example file in a .env file in the session-manager folder. 
-   - Uncomment the following variables and complete SIMULATORS_PATH and EXTRA_RULES_PATH.  
+   - Uncomment the following variables.  
      ```
      # Native runs only (uv, other services in docker): uncomment and adapt.
      # Defaults are the in-container paths used by docker.
      #KEYCLOAK_VERIFY_TLS=false  # [native] Keycloak's host port serves a self-signed cert
      #KEYCLOAK_INTERNAL_URL=https://localhost:8443  # [native] default http://keycloak:8080
-     #SIMULATORS_PATH=/home/session-manager/simulators  # [native]
-     #EXTRA_RULES_PATH=/home/session-manager/dynawo_rules  # [native]
      ```
    - Set the hosts to "localhost" 
      ```
@@ -57,6 +55,25 @@ docker compose -f docker-compose-session-manager.yaml restart session-manager
 Note that the uploaded template files live in the garage bucket, not in the
 database, so resetting one without the other leaves objects that nothing
 references.
+
+### Using the simulator archive tool
+First install the package :
+
+```bash
+uv run pip install -e .
+```
+Then run :
+```bash
+uv run tools/upload_dynawo.py path/to/your/dynawo.zip
+```
+
+The upload script expects a zip name like : dynawo(RTE)?vX.Y.Z(-(.*))?.zip
+
+You can then force the cache resolution using (or just let it get resolved automatically the first time):
+
+```bash
+uv run backend/simulator/simulator_cache_handler.py dynawov1.8.1
+```
 
 ### Troubleshooting
 
