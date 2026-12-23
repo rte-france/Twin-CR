@@ -6,7 +6,7 @@
 /argus/src-tauri/target
 /AppImage
 /data
-/Orchestrator/build
+/Orchestrator/build*
 /Orchestrator/.cache
 /session-manager/session-manager-db
 **/venv
