@@ -130,6 +130,15 @@ class Configurator:
         sw = self._network.get_switches()
         return sw[sw["retained"] == True]
 
+    def get_bus_breaker_buses(self):
+        """
+        Buses of the bus-breaker voltage levels only. In node-breaker voltage levels, the buses are calculated ones, whose
+        powsybl ids are unknown to Dynawo: their voltages are published through the busbar sections instead.
+        """
+        buses = self._network.get_bus_breaker_view_buses()
+        topology_kinds = self._network.get_voltage_levels(attributes=["topology_kind"])["topology_kind"]
+        return buses[buses["voltage_level_id"].map(topology_kinds) == "BUS_BREAKER"]
+
     def _build_models_list(self):
         models = []
         models_by_static_id = {}
@@ -150,7 +159,7 @@ class Configurator:
         element_getters = {
             "2_windings_transformer": self._network.get_2_windings_transformers,
             "battery": self._network.get_batteries,
-            "bus": self._network.get_bus_breaker_view_buses,
+            "bus": self.get_bus_breaker_buses,
             "busbar_section": self._network.get_busbar_sections,
             "generator": self._network.get_generators,
             "hvdc_line": self._network.get_hvdc_lines,
