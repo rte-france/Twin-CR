@@ -48,6 +48,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public class ApiServer extends ApiServerCommon {
     private final static Logger LOGGER = LoggerFactory.getLogger(ApiServer.class);
@@ -280,6 +281,11 @@ public class ApiServer extends ApiServerCommon {
     }
 
     @Override
+    protected Predicate<String> staleMeasurementPredicate() {
+        return measurementId -> telemetryConsumer.isMeasurementStale(measurementId, staleMeasurementTimeout);
+    }
+
+    @Override
     protected String orchestratorControlTopic() {
         return "HMIControl";
     }
@@ -298,7 +304,7 @@ public class ApiServer extends ApiServerCommon {
         return (network, svgParameters) -> new StyleProvidersList(
             new DefaultStyleProviderFactory().create(network, svgParameters),
             controllableSwitchStyleProvider,
-            new StaleMeasurementStyleProvider(telemetryConsumer, staleMeasurementTimeout)
+            new StaleMeasurementStyleProvider(staleMeasurementPredicate())
         );
     }
 }

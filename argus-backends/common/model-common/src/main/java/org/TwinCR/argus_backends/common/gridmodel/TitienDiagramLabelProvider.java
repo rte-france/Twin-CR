@@ -18,6 +18,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import org.TwinCR.argus_backends.common.gridmodel.ProtectionEquipmentModel.ProtectionEquipmentValue;
@@ -58,6 +59,7 @@ import com.powsybl.sld.svg.SvgParameters;
 public class TitienDiagramLabelProvider extends AbstractLabelProvider {
     Network network;
     private final boolean withMeasurementLabelProvider;
+    private final Predicate<String> isMeasurementStale;
 
     private final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -65,10 +67,11 @@ public class TitienDiagramLabelProvider extends AbstractLabelProvider {
     private static final double PE_COL_W = 24.0;
     private static final int PE_COL_MAX = 6;
 
-    public TitienDiagramLabelProvider(SldComponentLibrary componentLibrary, LayoutParameters layoutParameters, SvgParameters svgParameters, Network network, boolean withMeasurementLabelProvider) {
+    public TitienDiagramLabelProvider(SldComponentLibrary componentLibrary, LayoutParameters layoutParameters, SvgParameters svgParameters, Network network, boolean withMeasurementLabelProvider, Predicate<String> isMeasurementStale) {
         super(componentLibrary, layoutParameters, svgParameters);
         this.network = network;
         this.withMeasurementLabelProvider = withMeasurementLabelProvider;
+        this.isMeasurementStale = isMeasurementStale;
     }
 
     @Override
@@ -138,7 +141,8 @@ public class TitienDiagramLabelProvider extends AbstractLabelProvider {
                                 .ifPresent(measurement -> nodeLabels.add(new NodeLabel(
                                     MeasurementLabelProvider.MEASUREMENT_LABEL_PREFIX
                                         + valueFormatter.formatVoltage(measurement.getValue(), "kV"),
-                                    new LabelPosition("MEASUREMENT_VOLTAGE_LABEL", -40, 21, false, 0),
+                                    new LabelPosition(isMeasurementStale.test(measurement.getId())
+                                        ? "MEASUREMENT_VOLTAGE_LABEL_STALE" : "MEASUREMENT_VOLTAGE_LABEL", -40, 21, false, 0),
                                     measurement.getId()
                                 )));
                         }

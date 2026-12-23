@@ -9,6 +9,7 @@ co-simulation of power systems.
 package org.TwinCR.argus_backends.scada.api;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 import com.powsybl.sld.library.SldComponentLibrary;
 import com.powsybl.sld.model.cells.Cell;
@@ -23,7 +24,6 @@ import com.powsybl.sld.svg.FeederInfo;
 import com.powsybl.sld.svg.LabelProvider;
 import com.powsybl.sld.svg.styles.StyleProvider;
 
-import org.TwinCR.argus_backends.scada.telemetry.TelemetryConsumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -38,12 +38,10 @@ public class StaleMeasurementStyleProvider implements StyleProvider {
     public static final String STALE_MEASUREMENT_STYLE_CLASS = "sld-stale-measurement";
     private static final String CSS_FILE = "stale-measurement.css";
 
-    private final TelemetryConsumer telemetryConsumer;
-    private final double staleTimeout;
+    private final Predicate<String> isMeasurementStale;
 
-    public StaleMeasurementStyleProvider(TelemetryConsumer telemetryConsumer, double staleTimeout) {
-        this.telemetryConsumer = telemetryConsumer;
-        this.staleTimeout = staleTimeout;
+    public StaleMeasurementStyleProvider(Predicate<String> isMeasurementStale) {
+        this.isMeasurementStale = isMeasurementStale;
     }
 
     @Override
@@ -52,8 +50,8 @@ public class StaleMeasurementStyleProvider implements StyleProvider {
         if (measurementId == null) {
             return List.of();
         }
-        if (telemetryConsumer.isMeasurementStale(measurementId, staleTimeout)) {
-            LOGGER.info("Measurement {} is stale (older than {} seconds)", measurementId, Double.toString(staleTimeout));
+        if (isMeasurementStale.test(measurementId)) {
+            LOGGER.info("Measurement {} is stale", measurementId);
             return List.of(STALE_MEASUREMENT_STYLE_CLASS);
         }
         return List.of();
