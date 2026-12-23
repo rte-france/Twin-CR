@@ -17,6 +17,7 @@ import { agGridCustomTheme } from "@/styles/agGridCustomTheme";
 import { Dialog } from "@kobalte/core/dialog";
 import { FiX } from "solid-icons/fi";
 import { usePendingEdits } from "../hooks/usePendingEdits";
+import { persistGridState } from "@/utils/persistGridState";
 import { fetchRelatedDynamicModels, isTechnicalType, openElementsTable } from "../dynamicModelLinks";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
@@ -184,7 +185,7 @@ export const SingleElementPopup: Component<SingleElementPopupProps> = (props) =>
   onMount(() => {
     if (!containerRef) return;
 
-    const options: GridOptions = {
+    const options: GridOptions = persistGridState(`element-popup:${props.componentType}`, {
       theme: agGridCustomTheme,
       columnDefs: colDefs(),
       rowData: rows(),
@@ -199,7 +200,7 @@ export const SingleElementPopup: Component<SingleElementPopupProps> = (props) =>
           newValue: event.newValue,
         });
       },
-    };
+    });
 
     gridApi = createGrid(containerRef, options);
   });
