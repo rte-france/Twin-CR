@@ -215,7 +215,8 @@ public class TitienDiagramLabelProvider extends AbstractLabelProvider {
         }
     }
 
-    // The terminal whose bay this feeder draws, or null when the feeder carries no bay of its own.
+    // The terminal whose bay this feeder draws, or null when the feeder carries no bay of its own
+    // (including a feeder whose equipment id is not an identifiable of the network).
     private Terminal getFeederTerminal(FeederNode feederNode) {
         return switch (network.getIdentifiable(feederNode.getEquipmentId())) {
             case Branch<?> b when feederNode.getFeeder() instanceof FeederWithSides fws ->
@@ -223,7 +224,7 @@ public class TitienDiagramLabelProvider extends AbstractLabelProvider {
             case ThreeWindingsTransformer t when feederNode.getFeeder() instanceof FeederTwLeg leg ->
                 getDrawnLegTerminal(t, leg);
             case Injection<?> inj -> inj.getTerminal();
-            default -> null;
+            case null, default -> null;
         };
     }
 
