@@ -438,6 +438,8 @@ class HMI(QWidget):
             # Add buttons to start simulation
             self.input_config_path = QLineEdit()
             self.input_config_path.setText(self.config_path)
+            self.input_config_path.setReadOnly(True)  # The other services read CONFIG_PATH from the .env, so it cannot be changed here
+            self.input_config_path.setStyleSheet("background-color : #3a3a3a; color : #909090")
             text_layout.addWidget(self.input_config_path)
 
             button = QPushButton("1. Init orchestrator")
@@ -644,10 +646,7 @@ class HMI(QWidget):
 
     @Slot()
     def init_button_pressed(self):
-        config_path = self.input_config_path.text().strip()
-        if config_path == "":  # Default to own config if not specified
-            config_path = self.config_path.strip()
-        message = {"config_path": config_path}
+        message = {"config_path": self.config_path}
 
         async def run_request():
             try:
