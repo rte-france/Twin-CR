@@ -47,6 +47,9 @@ WORKDIR /argus
 ENV CI=true
 RUN pnpm install || pnpm approve-builds esbuild msgpackr-extract unrs-resolver
 
+# Create .gitignore so that tailwind ignores AppImage
+RUN echo "*.AppImage" >/argus/.gitignore
+
 #RUN pnpm up --latest  # Might need to be removed? (opposite of lock file)
 
 # Patch the build script to skip TypeScript compilation
