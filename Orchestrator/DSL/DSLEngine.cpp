@@ -481,6 +481,10 @@ DSLCompletions DSLEngine::complete(const std::string& partial) const {
         PowerEventDSLParser::RuleDynamicModelLibAtom,
         PowerEventDSLParser::RuleDynamicModelAtom,
         PowerEventDSLParser::RuleNodeId,
+        // The names of the information flow model (a type, a pattern, a parameter, a word) are not words of the
+        // language: nothing is offered for them, and not the few words of the language that a name can also be
+        PowerEventDSLParser::RuleNetworkName,
+        PowerEventDSLParser::RuleNetworkWord,
     };
     auto candidates = core.collectCandidates(caret.index);
 
@@ -575,7 +579,10 @@ DSLCompletions DSLEngine::complete(const std::string& partial) const {
         auto direction = std::find(candidate.ruleList.begin(), candidate.ruleList.end(),
                                     PowerEventDSLParser::RuleVariable) != candidate.ruleList.end()
             ? DynamicModelDirection::Output : DynamicModelDirection::Input;
-        takes_variable = takes_variable || rule != PowerEventDSLParser::RuleCallExpr;
+        // A function name is no slot for a $parameter, and neither is a name of the information flow model
+        takes_variable = takes_variable || (rule != PowerEventDSLParser::RuleCallExpr
+                                            && rule != PowerEventDSLParser::RuleNetworkName
+                                            && rule != PowerEventDSLParser::RuleNetworkWord);
         switch (rule) {
             case PowerEventDSLParser::RuleSwitchId: appendIidmIds("switch"); break;
             case PowerEventDSLParser::RuleLineId: appendIidmIds("line"); break;
@@ -650,6 +657,8 @@ nlohmann::json DSLEngine::listEvents() const {
         entry["tag"] = event->getTag() ? nlohmann::json(*event->getTag()) : nlohmann::json();
         entry["source"] = event->getSource();
         entry["describe"] = event->describe();
+        if (!event->getRefusal().empty()) entry["refusal"] = event->getRefusal();
+        if (!event->getPassedOver().empty()) entry["passed_over"] = event->getPassedOver();
 
         if (auto* action = dynamic_cast<ActionEvent*>(event.get())) {
             entry["kind"] = "action";
@@ -800,8 +809,30 @@ void DSLEngine::applyDuePointActions(double now) {
         auto* action = dynamic_cast<ActionEvent*>(events_.at(id).get());
         if (!action) continue;
         action->execute(scenario_handler_);
-        replay_logger_.logLine(action->describe());
+        // The replay holds what was applied. An action that could not be is there as a comment, with the reason: it
+        // says how far the action went, which a statement cannot.
+        if (action->getStatus() == DSLStatus::Completed) {
+            replay_logger_.logLine(action->describe());
+        } else if (!action->getRefusal().empty()) {
+            replay_logger_.logLine(fmt::format("// not applied at {} seconds: {} ({})", now, action->describe(), action->getRefusal()));
+        }
         propagateStatusToParents(id);
+    }
+}
+
+void DSLEngine::reportPassedOverElements() {
+    // A staggered change gives its later elements the change after the statement is completed. One that the model
+    // refuses then is passed over by the handler, which cannot answer anyone: the event that sent the change says it.
+    for (auto& passed : scenario_handler_.passedOverByStaggeredChanges(passed_over_reported_)) {
+        passed_over_reported_++;
+        // The event that sent, at the instant the change started, a change with that stagger on that element. A
+        // change that no statement sent (a command of another source) is reported by no event.
+        for (auto& [id, event] : events_) {
+            if (!event->sentStaggeredChangeOf(passed)) continue;
+            event->reportPassedOver(passed);
+            spdlog::error("DSL event {}: {} (statement: {})", id, passed.text, event->getDslText());
+            break;
+        }
     }
 }
 
@@ -815,8 +846,15 @@ void DSLEngine::expandTriggeredCall(unsigned long conditional_id, const std::str
         visitor.visit(parsed.program()->statement(0)->eventDef());
         commitBatch(visitor.batch());
     } catch (const std::exception& e) {
-        // The call was validated when the trigger was written, so this should only occur if the mapping change which it does not.
+        // The call was validated when the trigger was written, against the state of that moment: what the function
+        // acts on has changed since. Nothing of the function runs, and the trigger says why.
         spdlog::error("Trigger {} fired but its call could not be expanded: {}", conditional_id, e.what());
+        if (events_.contains(conditional_id)) {
+            if (auto* trigger = dynamic_cast<ConditionalEvent*>(events_.at(conditional_id).get())) {
+                trigger->callNotExpanded(e.what());
+                replay_logger_.logLine(fmt::format("// not applied at {} seconds: {} ({})", now, trigger->describe(), trigger->getRefusal()));
+            }
+        }
     }
 }
 
@@ -828,6 +866,7 @@ void DSLEngine::goToNextTimeStep() {
 
     double now = next_tick_time_;
 
+    reportPassedOverElements();
     applyDuePointActions(now);
 
     std::vector<unsigned long> completed_ramps;
@@ -839,7 +878,14 @@ void DSLEngine::goToNextTimeStep() {
         ramp->applyTick(scenario_handler_, *this, now);
         bool is_done = ramp->getStatus() == DSLStatus::Completed || ramp->getStatus() == DSLStatus::Interrupted;
         if (!was_done && is_done) {
-            replay_logger_.logLine(ramp->describeInterval(now));
+            if (ramp->getRefusal().empty()) {
+                replay_logger_.logLine(ramp->describeInterval(now));
+            } else if (now - period_ >= ramp->getParameters().interval_start) {
+                // A ramp that a step stopped: the replay holds it as far as its last whole step, the tick before
+                replay_logger_.logLine(ramp->describeInterval(now - period_) + "; stopped: " + ramp->getRefusal());
+            } else {
+                replay_logger_.logLine(fmt::format("// not applied at {} seconds: {} ({})", now, ramp->describe(), ramp->getRefusal()));
+            }
             propagateStatusToParents(id);
             completed_ramps.push_back(id);
         }
@@ -847,8 +893,10 @@ void DSLEngine::goToNextTimeStep() {
     watch_list_.removeRamps(completed_ramps);
 
     std::vector<unsigned long> done_conditionals;
-    std::vector<std::pair<unsigned long, std::string>> fired_calls;
-    for (auto& id : watch_list_.conditionalIds()) {
+    bool calls_expanded = false;
+    // A copy: a call expanded below may add triggers of its own, which are first looked at on the next tick
+    const std::vector<unsigned long> conditional_ids = watch_list_.conditionalIds();
+    for (auto& id : conditional_ids) {
         if (!events_.contains(id)) continue;
         auto* cond = dynamic_cast<ConditionalEvent*>(events_.at(id).get());
         if (!cond) continue;
@@ -866,7 +914,13 @@ void DSLEngine::goToNextTimeStep() {
                     break;
             }
             if (cond->evaluate(scenario_handler_, condition_is_true) && !cond->getActionCallSource().empty()) {
-                fired_calls.push_back({id, cond->getActionCallSource()});
+                // Expanded at once: a call that cannot be made ends the trigger as interrupted before what waits
+                // for its tag is looked at
+                expandTriggeredCall(id, cond->getActionCallSource(), now);
+                calls_expanded = true;
+            }
+            if (cond->refusedAtLastEvaluation()) {
+                replay_logger_.logLine(fmt::format("// not applied at {} seconds: {} ({})", now, cond->describe(), cond->getRefusal()));
             }
         }
 
@@ -878,10 +932,7 @@ void DSLEngine::goToNextTimeStep() {
         }
     }
     watch_list_.removeConditionals(done_conditionals);
-    for (auto& [conditional_id, call_source] : fired_calls) {
-        expandTriggeredCall(conditional_id, call_source, now);
-    }
-    if (!fired_calls.empty()) {
+    if (calls_expanded) {
         // Apply the events generated for 'now' from the fired calls
         applyDuePointActions(now);
     }

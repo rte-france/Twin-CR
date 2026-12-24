@@ -15,6 +15,8 @@ co-simulation of power systems.
 
 #include <nats.h>
 
+#include <string>
+
 /**
  * Class responsible for implementing the control signals sent from the Game Master
  */

@@ -29,10 +29,15 @@ import org.TwinCR.argus_backends.common.core.config.ConfigCommon;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import io.nats.client.Connection;
 import io.nats.client.Message;
 
 public class InformationFlowModelLayout {
+    private static final Logger LOGGER = LoggerFactory.getLogger(InformationFlowModelLayout.class);
+
     private static final int WIDTH   = 1200;
     private static final int HEIGHT  = 800;
     private static final int PADDING = 50;
@@ -46,67 +51,97 @@ public class InformationFlowModelLayout {
     private static final double REPULSION        = 500.0;
     private static final double DAMPING          = 0.85;
 
+    // Above this number of nodes the network is placed from its structure (see StructuredPlacement): the force
+    // layout below costs the square of the number of nodes at each iteration.
+    private static final int STRUCTURED_ABOVE = 500;
+
     private static Connection nats = null;
     private static String requestTopic = null;
     private static Set<Link> links = null;
     private static Set<String> nodeIds = null;
-    private static List<GeoFeature> geo = null;
+    // The geographical position of each node placed by its name or by the names of the positions file
+    private static Map<String, GeoFeature> positions = Map.of();
+    // The positions known by the code of a substation, when the file gives no names: their nodes are looked for
+    // as they were before these names existed
+    private static List<GeoFeature> codesAsBefore = List.of();
+    private static int positionsGiven = 0;
+    private static List<String> nodeNames = List.of();
     private static List<String> cycosimNodes = null;
+    // The layout of the whole network depends on what load() read only: it is computed at the first request
+    private static LayoutResult wholeNetwork = null;
 
     public static void load(Connection nats, String requestTopic, ConfigCommon config) {
         InformationFlowModelLayout.nats = nats;
         InformationFlowModelLayout.requestTopic = requestTopic;
 
         // Load links
+        Set<Link> links = new HashSet<>();
         try {
             String cyberJson = Files.readString(config.IflConfigPath());
             JsonNode root = new ObjectMapper().readTree(cyberJson);
-            links = new HashSet<>();
-            nodeIds = new HashSet<>();
             for (JsonNode node : root.get("links")) {
                 String from = node.get("from").asText();
                 String to   = node.get("to").asText();
                 links.add(new Link(from, to));
-                nodeIds.add(from);
-                nodeIds.add(to);
             }
         } catch (IOException e) {
             throw new RuntimeException("Failed to load cyber config: " + config.IflConfigPath(), e);
         }
 
         // Load geo data
-        geo = new ArrayList<>();
+        List<GeoFeature> geo = new ArrayList<>();
+        List<String> nodeNames = new ArrayList<>();
         config.geoDataPath().ifPresent(path -> {
-            try {
-                String geoJson = Files.readString(path);
-                JsonNode root = new ObjectMapper().readTree(geoJson);
-                geo = new ArrayList<>();
-                for (JsonNode feature : root.get("features")) {
-                    JsonNode props = feature.get("properties");
-                    String code = props.get("code_poste").asText();
-                    JsonNode point = props.get("geo_point_poste");
-                    double latitude  = point.get(0).asDouble();  // [lat, lon]
-                    double longitude = point.get(1).asDouble();
-                    geo.add(new GeoFeature(code, longitude, latitude));
-                }
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to load geo data: " + path, e);
-            }
+            NodePositions.Content content = NodePositions.readFile(path);
+            geo.addAll(content.features());
+            nodeNames.addAll(content.names());
+            if (content.skipped() > 0)
+                LOGGER.warn("Geo data {}: {} entries without a name or without a position are left out",
+                    path, content.skipped());
         });
 
         // Load cycosim nodes
-        cycosimNodes = new ArrayList<>();
+        List<String> cycosimNodes = new ArrayList<>();
         config.cycosimConfigPath().ifPresent(path -> {
             try {
                 String cycosimJson = Files.readString(path);
                 JsonNode root = new ObjectMapper().readTree(cycosimJson);
-                cycosimNodes = new ArrayList<>();
                 for (JsonNode node : root.get("cycosim_nodes"))
                     cycosimNodes.add(node.asText());
             } catch (IOException e) {
                 throw new RuntimeException("Failed to load cycosim config: " + path, e);
             }
         });
+
+        loadGraph(links, geo, nodeNames, cycosimNodes);
+    }
+
+    /** Takes the network to lay out: its links, the geographical positions known, the nodes simulated outside. */
+    static synchronized void loadGraph(Set<Link> links, List<GeoFeature> geo, List<String> cycosimNodes) {
+        loadGraph(links, geo, List.of(), cycosimNodes);
+    }
+
+    /**
+     * The same, with the names under which the node of a substation is looked for (see NodePositions). Without
+     * names, it is looked for as before they existed.
+     */
+    static synchronized void loadGraph(Set<Link> links, List<GeoFeature> geo, List<String> nodeNames,
+                                       List<String> cycosimNodes) {
+        Set<String> nodeIds = new HashSet<>();
+        for (Link link : links) {
+            nodeIds.add(link.from());
+            nodeIds.add(link.to());
+        }
+        InformationFlowModelLayout.links = links;
+        InformationFlowModelLayout.nodeIds = nodeIds;
+        InformationFlowModelLayout.positions = NodePositions.ofNodes(nodeIds, geo, nodeNames);
+        InformationFlowModelLayout.codesAsBefore = nodeNames.isEmpty()
+            ? geo.stream().filter(feature -> feature.node() == null).toList()
+            : List.of();
+        InformationFlowModelLayout.positionsGiven = geo.size();
+        InformationFlowModelLayout.nodeNames = List.copyOf(nodeNames);
+        InformationFlowModelLayout.cycosimNodes = cycosimNodes;
+        InformationFlowModelLayout.wholeNetwork = null;
     }
 
     public record LayoutResult(Map<String, Node> nodes, Set<Link> links) {}
@@ -155,6 +190,35 @@ public class InformationFlowModelLayout {
     public static LayoutResult compute(Optional<Set<String>> selectedNodeIds, int depth) {
         if (links == null)
             throw new IllegalStateException("InformationFlowModelLayout: call load() before compute()");
+        // A selection asks the Orchestrator for paths, which can change: it is laid out at each request
+        if (selectedNodeIds.isPresent())
+            return layout(selectedNodeIds, depth);
+        synchronized (InformationFlowModelLayout.class) {
+            if (wholeNetwork == null) {
+                wholeNetwork = layout(Optional.empty(), 0);
+                reportPositions(wholeNetwork);
+            }
+            return wholeNetwork;
+        }
+    }
+
+    // Says once for a loaded network how many of its nodes the positions file placed
+    private static void reportPositions(LayoutResult whole) {
+        if (positionsGiven == 0)
+            return;
+        long placed = whole.nodes().values().stream().filter(node -> node.fixed).count();
+        String names = nodeNames.isEmpty()
+            ? "no " + NodePositions.NAMES_KEY + " in the file: RTU_ICCP_ and the code, or a name that starts so"
+            : NodePositions.NAMES_KEY + " " + nodeNames;
+        if (placed == 0)
+            LOGGER.warn("Information flow diagram: none of the {} positions of the geo data is that of a node ({}): "
+                + "the diagram is laid out without them", positionsGiven, names);
+        else
+            LOGGER.info("Information flow diagram: {} of {} nodes placed at a position of the geo data "
+                + "({} positions, {})", placed, whole.nodes().size(), positionsGiven, names);
+    }
+
+    private static LayoutResult layout(Optional<Set<String>> selectedNodeIds, int depth) {
 
         // Build node map
         Map<String, Node> nodesMap = new LinkedHashMap<>();
@@ -218,22 +282,28 @@ public class InformationFlowModelLayout {
                 .collect(Collectors.toSet());
         }
 
-        if (geo != null) {
-            for (GeoFeature feature : geo) {
-                String code = "RTU_ICCP_" + feature.codePoste();
-                Node node = nodesMap.get(code);
-                if (node == null) {
-                    // Search node starting with code if strict match not found
-                    node = nodesMap.values().stream()
-                        .filter(n -> n.id.startsWith(code))
-                        .findFirst()
-                        .orElse(null);
-                }
-                if (node != null) {
-                    node.x = feature.longitude();
-                    node.y = -feature.latitude();
-                    node.fixed = true;
-                }
+        for (GeoFeature feature : codesAsBefore) {
+            String code = "RTU_ICCP_" + feature.codePoste();
+            Node node = nodesMap.get(code);
+            if (node == null) {
+                // Search node starting with code if strict match not found
+                node = nodesMap.values().stream()
+                    .filter(n -> n.id.startsWith(code))
+                    .findFirst()
+                    .orElse(null);
+            }
+            if (node != null) {
+                node.x = feature.longitude();
+                node.y = -feature.latitude();
+                node.fixed = true;
+            }
+        }
+        for (Map.Entry<String, GeoFeature> position : positions.entrySet()) {
+            Node node = nodesMap.get(position.getKey());
+            if (node != null) {
+                node.x = position.getValue().longitude();
+                node.y = -position.getValue().latitude();
+                node.fixed = true;
             }
         }
 
@@ -249,6 +319,11 @@ public class InformationFlowModelLayout {
                 node.x = linearScale(node.x, minX, maxX, PADDING, WIDTH - PADDING);
                 node.y = linearScale(node.y, minY, maxY, PADDING, HEIGHT - PADDING);
             }
+        }
+
+        if (nodesMap.size() > STRUCTURED_ABOVE) {
+            StructuredPlacement.place(nodesMap.values(), visibleLinks);
+            return new LayoutResult(nodesMap, visibleLinks);
         }
 
         // Set nodes without geo-position as free nodes with random initial position

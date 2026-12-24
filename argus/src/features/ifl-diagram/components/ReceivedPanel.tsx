@@ -1,0 +1,343 @@
+/*
+Copyright (c) 2025-2026, RTE (https://www.rte-france.com)
+See AUTHORS.md
+SPDX-License-Identifier: MPL-2.0
+This file is part of Twin-CR, a platform for real-time cyber-physical
+co-simulation of power systems.
+*/
+
+import { Component, createMemo, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
+import { backendPost } from "@/services/backend";
+import { useIflContext } from "../hooks/useIflContext";
+import {
+  RECEIVED_LIMITS,
+  barParts,
+  receivedRows,
+  rowsBySource,
+  sameSources,
+  sourcesOnScreen,
+  sourcesWindow,
+  topRow,
+  worstRow,
+  type ReceivedBar,
+  type ReceivedReply,
+  type ReceivedRow,
+} from "../model/receivedView";
+import { startPolling, type Polling } from "../model/statePolling";
+
+// The reading costs the database of the session a query on the traffic of the sources shown: it is made every
+// five seconds, and only while the panel is open; while the list is scrolled, at most once in `afterScrollMs`.
+const TIMES = { everyMs: 5000, afterFailureMs: 10000, afterScrollMs: 150 };
+// In a list that scrolls every node takes one row of this height, in pixels: the place of a row tells its node
+const ROW_HEIGHT = 24;
+const BAR_WIDTH = 3;
+const BAR_HEIGHT = 16;
+// Violet for the values that arrived changed: it stands apart from the four other colours, also for a reader who
+// does not tell red from green or blue from yellow, and reads as text on the light and the dark themes
+const COLOURS = { all: "#0f9d8f", part: "#d9722e", none: "#c62828", late: "#e0a800", changed: "#8b5cf6" };
+
+interface Props {
+  /** The diagram, to know which nodes are on screen. */
+  svg: () => SVGSVGElement | null;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : String(error);
+}
+
+function barTitle(bar: ReceivedBar): string {
+  if (bar.level === "silent") return `t = ${bar.second} s: nothing sent`;
+  const changed = bar.changed > 0 ? `, ${bar.changed} changed` : "";
+  const late = bar.late ? " (late)" : "";
+  const delay = bar.received > 0 ? `, delay up to ${bar.maxDelay.toFixed(2)} s${late}` : "";
+  return `t = ${bar.second} s: ${bar.received} of ${bar.sent} received${delay}${changed}`;
+}
+
+const Strip: Component<{ row: ReceivedRow }> = (props) => (
+  <svg
+    width={props.row.bars.length * BAR_WIDTH}
+    height={BAR_HEIGHT + 4}
+    class="shrink-0"
+    data-testid="ifl-received-strip"
+  >
+    <For each={props.row.bars}>
+      {(bar, index) => {
+        const parts = barParts(bar, BAR_HEIGHT);
+        const top = 4 + BAR_HEIGHT - parts.height;
+        const rest = parts.height - parts.changed - parts.gap;
+        return (
+          <Show when={bar.level !== "silent"}>
+            <g>
+              <title>{barTitle(bar)}</title>
+              {/* The part whose values arrived changed, from the top of the bar, then the rest of it */}
+              <Show when={parts.changed > 0}>
+                <rect x={index() * BAR_WIDTH} y={top} width={BAR_WIDTH - 1} height={parts.changed} fill={COLOURS.changed} />
+              </Show>
+              <Show when={rest > 0}>
+                <rect
+                  x={index() * BAR_WIDTH}
+                  y={top + parts.changed + parts.gap}
+                  width={BAR_WIDTH - 1}
+                  height={rest}
+                  fill={bar.late ? COLOURS.late : COLOURS[bar.level as "all" | "part" | "none"]}
+                  opacity={bar.level === "none" ? 0.35 : 1}
+                />
+              </Show>
+            </g>
+          </Show>
+        );
+      }}
+    </For>
+  </svg>
+);
+
+const ROW_CLASS = "flex items-center gap-2 w-full text-left hover:bg-[var(--theme-hover)] rounded px-1";
+
+interface NodeRowsProps {
+  name: string;
+  rows: ReceivedRow[] | undefined;
+  /** A reply named the node. */
+  read: boolean;
+  /** One row for the node, of its destination that fares worst, instead of one row per destination. */
+  single: boolean;
+  onOpen: () => void;
+}
+
+/**
+ * The rows of one node: one per destination, or one that says the node sent nothing, or was not read yet. In a list
+ * that scrolls a node has one row, since the place of a row tells its node. A click opens the card of the node; the
+ * rows carry no tooltip, which would cover the next ones under a pointer that rests on the list to scroll it.
+ */
+const NodeRows: Component<NodeRowsProps> = (props) => {
+  const drawn = () => (props.rows && props.single ? [worstRow(props.rows)] : props.rows);
+  const others = () => (props.single && props.rows ? props.rows.length - 1 : 0);
+  return (
+    <Show
+      when={drawn()}
+      fallback={
+        <button class={ROW_CLASS} style={{ height: `${ROW_HEIGHT}px` }} onClick={props.onOpen}>
+          <span class="w-36 shrink-0 truncate">{props.name}</span>
+          <span class="whitespace-nowrap text-text-muted">{props.read ? "nothing sent" : "…"}</span>
+        </button>
+      }
+    >
+      <For each={drawn()}>
+        {(row) => (
+          <button class={ROW_CLASS} style={{ height: `${ROW_HEIGHT}px` }} onClick={props.onOpen}>
+            <span class="w-36 shrink-0 truncate">
+              {row.source} <span class="text-text-muted">→ {row.destination}</span>
+            </span>
+            <Strip row={row} />
+            <span class="whitespace-nowrap">
+              <For each={row.parts}>
+                {(part, index) => (
+                  <>
+                    {index() > 0 ? ", " : ""}
+                    <span
+                      classList={{ "text-red-500": part.tone === "missing" }}
+                      style={part.tone === "changed" ? { color: COLOURS.changed } : undefined}
+                    >
+                      {part.text}
+                    </span>
+                  </>
+                )}
+              </For>
+            </span>
+            <Show when={others() > 0}>
+              <span class="whitespace-nowrap text-text-muted">(worst of {others() + 1} destinations)</span>
+            </Show>
+          </button>
+        )}
+      </For>
+    </Show>
+  );
+};
+
+/**
+ * The panel "Nodes" of the diagram: the nodes on screen, the ends of the network first and by name, and for each
+ * what its destinations received from it over the last minute: the share of the messages received, the delay, and
+ * the values that arrived changed. When one request does not hold the nodes on screen, the list scrolls through all
+ * of them: only those in view are drawn and read, and a node has one row. Closed until asked for.
+ */
+export const ReceivedPanel: Component<Props> = (props) => {
+  const ctx = useIflContext();
+  const [open, setOpen] = createSignal(false);
+  // The reply with the names it was asked for: a node is read once a reply names it
+  const [listed, setListed] = createSignal<{ reply: ReceivedReply; sources: string[] } | null>(null);
+  const reply = () => listed()?.reply ?? null;
+  const [error, setError] = createSignal<string | null>(null);
+  const [names, setNames] = createSignal<string[]>([]);
+  // The row at the top of the list and the rows that fit in it, as the list was last scrolled and measured
+  const [top, setTop] = createSignal(0);
+  const [inView, setInView] = createSignal(RECEIVED_LIMITS.rowsShown);
+  const shown = createMemo(() => sourcesWindow(names(), top(), inView()));
+  const bySource = createMemo(() => {
+    const current = listed();
+    return current ? rowsBySource(receivedRows(current.reply)) : new Map<string, ReceivedRow[]>();
+  });
+  const readNames = createMemo(() => new Set(listed()?.sources ?? []));
+  let polling: Polling | null = null;
+  let soon: ReturnType<typeof setTimeout> | null = null;
+  // The names of the last request, answered or not, and the opening of the panel it was made for
+  let asked: string[] = [];
+  let opening = 0;
+  let rowsBox: HTMLDivElement | undefined;
+  const placeId = createUniqueId();
+
+  /** Where the list stands: the row at its top, and how many rows fit in it. */
+  function place() {
+    if (!rowsBox) return;
+    // A row that shows in part counts: at the end of the list the last row is then the last name
+    if (rowsBox.clientHeight >= ROW_HEIGHT) setInView(Math.ceil(rowsBox.clientHeight / ROW_HEIGHT));
+    setTop(topRow(rowsBox.scrollTop, ROW_HEIGHT));
+  }
+
+  /** A reading for the names the list shows now, not sooner than `afterScrollMs` after it was found wanting. */
+  function readSoon() {
+    if (soon !== null || sameSources(shown().sources, asked)) return;
+    soon = setTimeout(() => {
+      soon = null;
+      polling?.now();
+    }, TIMES.afterScrollMs);
+  }
+
+  async function read() {
+    const svg = props.svg();
+    if (!svg) return;
+    const mine = opening;
+    const onScreen = sourcesOnScreen(svg);
+    if (!sameSources(onScreen, names())) setNames(onScreen);
+    // A view with fewer nodes has a shorter list, which may stand elsewhere
+    place();
+    const { sources } = shown();
+    asked = sources;
+    if (sources.length === 0) {
+      setListed(null);
+      return;
+    }
+    try {
+      const answer = await backendPost<ReceivedReply>("/ifl-received?requester=argus", { sources, span: RECEIVED_LIMITS.span });
+      // The panel was closed meanwhile, and maybe opened again: this answer is of a reading that was given up
+      if (mine !== opening) return;
+      // The list may have moved meanwhile: the rows still in view are of this answer, the others of the next one
+      setListed({ reply: answer, sources });
+      setError(null);
+      readSoon();
+    } catch (cause) {
+      if (mine === opening) {
+        asked = [];
+        setListed(null);
+        setError(errorMessage(cause));
+      }
+      throw cause;
+    }
+  }
+
+  /** The list was scrolled: the names follow at once, their rows with a reading that is not asked for at each step. */
+  function onScroll() {
+    place();
+    readSoon();
+  }
+
+  /** A click on a row opens the card of its node. The list takes the focus: a row leaves the page once scrolled away. */
+  function openCard(name: string) {
+    rowsBox?.focus({ preventScroll: true });
+    ctx.setSelected({ elementType: "node", nodeId: name });
+  }
+
+  function stop() {
+    opening += 1;
+    asked = [];
+    polling?.();
+    polling = null;
+    if (soon !== null) clearTimeout(soon);
+    soon = null;
+  }
+
+  function toggle() {
+    stop();
+    const next = !open();
+    setOpen(next);
+    if (next) polling = startPolling(read, TIMES);
+  }
+
+  onCleanup(stop);
+
+  return (
+    <div
+      class="absolute top-3 left-3 z-30 bg-popover-bg border border-border rounded text-[11px] text-text shadow-popout"
+      data-testid="ifl-received-panel"
+    >
+      <button
+        class="flex items-center gap-2 px-2 py-1 w-full text-left hover:opacity-80"
+        title="The nodes on screen, and what the destinations received from them; a click on a node opens its card"
+        onClick={toggle}
+      >
+        <span class="font-mono">{open() ? "▾" : "▸"}</span>
+        <span class="font-semibold tracking-wide">Nodes</span>
+        <Show when={open() && reply()?.time != null}>
+          <span class="ml-auto font-mono text-text-muted">t = {Math.floor(reply()!.time!)} s</span>
+        </Show>
+      </button>
+      <Show when={open()}>
+        <Show when={shown().scrolls}>
+          <p id={placeId} class="px-2 pb-1 text-text-muted whitespace-nowrap" data-testid="ifl-received-page">
+            {shown().from} to {shown().to} of the {shown().of} on screen (ends of the network first, by name)
+          </p>
+        </Show>
+        <Show when={error()}>
+          {(message) => <p class="px-2 text-text-muted break-words max-w-xs">Not available: {message()}</p>}
+        </Show>
+        <Show when={reply()?.time === null}>
+          <p class="px-2 text-text-muted">The simulation has not started.</p>
+        </Show>
+        {/* The list stays when a reading fails: its place is kept, and the rows wait for the next reading */}
+        <Show when={reply()?.time !== null}>
+          {/* A list that scrolls is as tall as the rows it shows, fewer than one request reads; above and below the
+              rows drawn, the room of those that are not keeps each row at its place and the scroll bar at its size */}
+          <div
+            ref={rowsBox}
+            class="mx-2 pr-2 overflow-y-auto max-h-[60vh]"
+            style={{ "overflow-anchor": "none", height: shown().scrolls ? `${RECEIVED_LIMITS.rowsShown * ROW_HEIGHT}px` : undefined }}
+            tabindex={0}
+            role="region"
+            aria-label="Nodes on screen"
+            aria-describedby={shown().scrolls ? placeId : undefined}
+            data-testid="ifl-received-rows"
+            onScroll={onScroll}
+          >
+            <Show when={shown().of === 0}>
+              <p class="text-text-muted">No node on screen.</p>
+            </Show>
+            <div aria-hidden="true" style={{ height: `${shown().first * ROW_HEIGHT}px` }} />
+            <For each={shown().sources}>
+              {(name) => (
+                <NodeRows
+                  name={name}
+                  rows={bySource().get(name)}
+                  read={readNames().has(name)}
+                  single={shown().scrolls}
+                  onOpen={() => openCard(name)}
+                />
+              )}
+            </For>
+            <div
+              aria-hidden="true"
+              style={{ height: `${(shown().of - shown().first - shown().sources.length) * ROW_HEIGHT}px` }}
+            />
+          </div>
+        </Show>
+        <div class="px-2 pb-2">
+          <div class="flex items-center gap-3 pt-1 text-text-muted">
+            <span>last {RECEIVED_LIMITS.span} s, by second of emission, read every 5 s</span>
+            <span class="flex items-center gap-1"><span class="inline-block w-2 h-2" style={{ background: COLOURS.all }} />all</span>
+            <span class="flex items-center gap-1"><span class="inline-block w-2 h-2" style={{ background: COLOURS.part }} />part</span>
+            <span class="flex items-center gap-1"><span class="inline-block w-2 h-2" style={{ background: COLOURS.none, opacity: 0.35 }} />none</span>
+            <span class="flex items-center gap-1"><span class="inline-block w-2 h-2" style={{ background: COLOURS.late }} />late (1 s or more)</span>
+            <span class="flex items-center gap-1"><span class="inline-block w-2 h-2" style={{ background: COLOURS.changed }} />value changed</span>
+          </div>
+        </div>
+      </Show>
+    </div>
+  );
+};

@@ -87,6 +87,11 @@ public class ApiServer extends ApiServerCommon {
         registry.add(new ChangeNetworkCharacteristicsHandler());
         registry.add(new SetLinkCharacteristicsHandler());
         registry.add(new SetNodeCharacteristicsHandler());
+        registry.add(new ClearNetworkContingenciesHandler());
+        registry.add(new GetLinkStateHandler());
+        registry.add(new GetNodeStateHandler());
+        registry.add(new GetNetworkStateHandler());
+        registry.add(new IflReceivedHandler());
         super.registerEndpoints(registry);
     }
 
@@ -515,6 +520,210 @@ public class ApiServer extends ApiServerCommon {
                 respondjson(resp, 200, MAPPER.writeValueAsString(reply));
             } else {
                 respondjson(resp, 500, MAPPER.writeValueAsString(reply));
+            }
+        }
+    }
+
+    @Path("/clear-network-contingencies")
+    class ClearNetworkContingenciesHandler extends RouteHandler {
+        @Override public String path() { return "/clear-network-contingencies"; }
+
+        @POST
+        @Tag(name = "Information Flow")
+        @Operation(summary = "End the contingency patterns of every node and link")
+        @Parameter(name = "requester", in = ParameterIn.QUERY, required = true, description = "Requester identifier")
+        @ApiResponse(responseCode = "200", description = "OK")
+        @ApiResponse(responseCode = "400", description = "Missing parameters")
+        @ApiResponse(responseCode = "500", description = "No response from the Orchestrator")
+        @Override
+        public void handle(String target, HttpServletRequest req, HttpServletResponse resp) throws Exception {
+            addCorsHeaders(resp);
+            if (!"POST".equalsIgnoreCase(req.getMethod())) {
+                respondError(resp, 405, "Method Not Allowed");
+                return;
+            }
+            Map<String, String> params = splitQuery(req.getQueryString());
+            String requester = getRequiredParam(params, "requester", resp); if (requester == null) return;
+
+            ObjectNode scenario = MAPPER.createObjectNode();
+            scenario.put("command", "clear_network_contingencies");
+
+            JsonNode reply = requestOrchestratorControl(requester, scenario);
+            JsonNode status = reply != null ? reply.get("status") : null;
+            if (status != null && "OK".equals(status.asText())) {
+                respondjson(resp, 200, MAPPER.writeValueAsString(reply));
+            } else {
+                respondjson(resp, 500, MAPPER.writeValueAsString(reply));
+            }
+        }
+    }
+
+    // The state of an element names the contingencies in force on it: these routes belong to the Game Master.
+
+    /** Answer with the "reply" of a state command, or with the refusal of the orchestrator. */
+    private void respondState(HttpServletResponse resp, JsonNode reply) throws Exception {
+        JsonNode status = reply != null ? reply.get("status") : null;
+        if (status != null && "OK".equals(status.asText()) && reply.has("reply")) {
+            respondjson(resp, 200, MAPPER.writeValueAsString(reply.get("reply")));
+        } else {
+            respondjson(resp, 500, MAPPER.writeValueAsString(reply));
+        }
+    }
+
+    @Path("/get-link-state")
+    class GetLinkStateHandler extends RouteHandler {
+        @Override public String path() { return "/get-link-state"; }
+
+        @GET
+        @Tag(name = "Information Flow")
+        @Operation(summary = "Get what a link is doing: availability, state of its functions, contingencies in force")
+        @Parameter(name = "from", in = ParameterIn.QUERY, required = true, description = "Source node name")
+        @Parameter(name = "to", in = ParameterIn.QUERY, required = true, description = "Destination node name")
+        @Parameter(name = "requester", in = ParameterIn.QUERY, required = true, description = "Requester identifier")
+        @ApiResponse(responseCode = "200", description = "Simulation time of the reading and state of the link, as JSON")
+        @ApiResponse(responseCode = "400", description = "Missing parameters")
+        @ApiResponse(responseCode = "500", description = "Refused by the Orchestrator, or no response from it")
+        @Override
+        public void handle(String target, HttpServletRequest req, HttpServletResponse resp) throws Exception {
+            addCorsHeaders(resp);
+            if (!"GET".equalsIgnoreCase(req.getMethod())) {
+                respondError(resp, 405, "Method Not Allowed");
+                return;
+            }
+            Map<String, String> params = splitQuery(req.getQueryString());
+            String from = getRequiredParam(params, "from", resp); if (from == null) return;
+            String to = getRequiredParam(params, "to", resp); if (to == null) return;
+            String requester = getRequiredParam(params, "requester", resp); if (requester == null) return;
+            JsonNode scenario = MAPPER.valueToTree(Map.of(
+                "command", "get_link_state",
+                "link", Map.of("from", from, "to", to)
+            ));
+            respondState(resp, requestOrchestratorControl(requester, scenario));
+        }
+    }
+
+    @Path("/get-node-state")
+    class GetNodeStateHandler extends RouteHandler {
+        @Override public String path() { return "/get-node-state"; }
+
+        @GET
+        @Tag(name = "Information Flow")
+        @Operation(summary = "Get what a node is doing: availability, state of its functions, contingencies in force")
+        @Parameter(name = "node", in = ParameterIn.QUERY, required = true, description = "Node name")
+        @Parameter(name = "requester", in = ParameterIn.QUERY, required = true, description = "Requester identifier")
+        @ApiResponse(responseCode = "200", description = "Simulation time of the reading and state of the node, as JSON")
+        @ApiResponse(responseCode = "400", description = "Missing parameters")
+        @ApiResponse(responseCode = "500", description = "Refused by the Orchestrator, or no response from it")
+        @Override
+        public void handle(String target, HttpServletRequest req, HttpServletResponse resp) throws Exception {
+            addCorsHeaders(resp);
+            if (!"GET".equalsIgnoreCase(req.getMethod())) {
+                respondError(resp, 405, "Method Not Allowed");
+                return;
+            }
+            Map<String, String> params = splitQuery(req.getQueryString());
+            String node = getRequiredParam(params, "node", resp); if (node == null) return;
+            String requester = getRequiredParam(params, "requester", resp); if (requester == null) return;
+            JsonNode scenario = MAPPER.valueToTree(Map.of(
+                "command", "get_node_state",
+                "node", node
+            ));
+            respondState(resp, requestOrchestratorControl(requester, scenario));
+        }
+    }
+
+    @Path("/get-network-state")
+    class GetNetworkStateHandler extends RouteHandler {
+        @Override public String path() { return "/get-network-state"; }
+
+        @POST
+        @Tag(name = "Information Flow")
+        @Operation(summary = "Get the state of several nodes and links in one reply",
+                   description = "Body: {\"nodes\": [<node>, ...], \"links\": [{\"from\": <node>, \"to\": <node>}, ...]}. "
+                               + "One of the two lists is enough; the Orchestrator takes at most 500 elements per request.")
+        @Parameter(name = "requester", in = ParameterIn.QUERY, required = true, description = "Requester identifier")
+        @ApiResponse(responseCode = "200", description = "Simulation time of the reading and states, in the order of the request")
+        @ApiResponse(responseCode = "400", description = "Missing parameters, or a body that is not a JSON object")
+        @ApiResponse(responseCode = "500", description = "Refused by the Orchestrator, or no response from it")
+        @Override
+        public void handle(String target, HttpServletRequest req, HttpServletResponse resp) throws Exception {
+            addCorsHeaders(resp);
+            if (!"POST".equalsIgnoreCase(req.getMethod())) {
+                respondError(resp, 405, "Method Not Allowed");
+                return;
+            }
+            Map<String, String> params = splitQuery(req.getQueryString());
+            String requester = getRequiredParam(params, "requester", resp); if (requester == null) return;
+
+            JsonNode body;
+            try {
+                body = MAPPER.readTree(req.getInputStream());
+            } catch (IOException e) {
+                respondError(resp, 400, "The body is not JSON: " + e.getMessage());
+                return;
+            }
+            if (body == null || !body.isObject()) {
+                respondError(resp, 400, "The body is a JSON object with \"nodes\" and \"links\"");
+                return;
+            }
+            // Only the two lists are passed on: the command is the one of this route whatever the body holds
+            ObjectNode scenario = MAPPER.createObjectNode();
+            scenario.put("command", "get_network_state");
+            if (body.has("nodes")) scenario.set("nodes", body.get("nodes"));
+            if (body.has("links")) scenario.set("links", body.get("links"));
+            respondState(resp, requestOrchestratorControl(requester, scenario));
+        }
+    }
+
+    @Path("/ifl-received")
+    class IflReceivedHandler extends RouteHandler {
+        @Override public String path() { return "/ifl-received"; }
+
+        @POST
+        @Tag(name = "Information Flow")
+        @Operation(summary = "What the destinations received from some sources over the last seconds",
+                   description = "Body: {\"sources\": [<topic of measurements>, ...], \"span\": <simulated seconds>}. "
+                               + "At most 20 sources; the span is kept between 10 and 120 s (60 when absent). "
+                               + "Per source, destination and second of emission: messages sent, received so far, "
+                               + "received with another value or validity than sent, largest transit delay. "
+                               + "Read from the database of the session; a name that sends nothing is left out.")
+        @ApiResponse(responseCode = "200", description = "Simulation time, window and one series per source and destination")
+        @ApiResponse(responseCode = "400", description = "A body that is not as described")
+        @ApiResponse(responseCode = "504", description = "The database did not answer")
+        @Override
+        public void handle(String target, HttpServletRequest req, HttpServletResponse resp) throws Exception {
+            addCorsHeaders(resp);
+            if (!"POST".equalsIgnoreCase(req.getMethod())) {
+                respondError(resp, 405, "Method Not Allowed");
+                return;
+            }
+            JsonNode body;
+            try {
+                body = MAPPER.readTree(req.getInputStream());
+            } catch (IOException e) {
+                respondError(resp, 400, "The body is not JSON: " + e.getMessage());
+                return;
+            }
+            JsonNode names = body != null ? body.get("sources") : null;
+            if (names == null || !names.isArray()) {
+                respondError(resp, 400, "The body is a JSON object with a list \"sources\"");
+                return;
+            }
+            List<String> sources = new java.util.ArrayList<>();
+            for (JsonNode name : names) {
+                if (!name.isTextual()) {
+                    respondError(resp, 400, "A source is a name");
+                    return;
+                }
+                sources.add(name.asText());
+            }
+            int span = body.path("span").asInt(60);
+            try {
+                respondjson(resp, 200, clickhouseClient.queryReceived(sources, span));
+            } catch (IllegalArgumentException e) {
+                respondError(resp, 400, e.getMessage());
+            } catch (IOException | RuntimeException e) {
+                respondError(resp, 504, e.getMessage());
             }
         }
     }
