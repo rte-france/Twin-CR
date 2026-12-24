@@ -77,6 +77,8 @@ After an intended behaviour change, regenerate a case's golden with `dsl_test <c
 
 The tests of the information flow model functions run with `make ifm-tests` (see [ifm_stochastic_processes.md](ifm_stochastic_processes.md#4-tests-and-benchmark)); `make tests` runs all of them.
 
+The throughput benchmark and the ThreadSanitizer run, both native and without Dynawo, are described in [tests/native](../../tests/native/README.md).
+
 ## 2.1. Dynawo installation
 
 2 alternatives:
@@ -346,7 +348,7 @@ Change the properties of a list of communication links and nodes, the example be
 }
 ```
 
-For a command sent live by a trainer, `"relative_times": true` inside a delay or drop function counts its instants (steps, ramps, `first_transition_at`, ...) from the moment the command takes effect instead of from the start of the simulation, see [ifm_stochastic_processes.md](ifm_stochastic_processes.md#22-time-varying-parameters).
+The functions accepted by this command are listed in [ifm_configuration.md](ifm_configuration.md#7-commands). A `queue` delay function given a new `queue` description keeps its backlog, and `"update": true` changes only the listed parameters, so a flood can be started on a link without restating it, see [ifm_queueing.md](ifm_queueing.md#14-live-changes). For a command sent live by a trainer, `"relative_times": true` inside a delay or drop function counts its instants (steps, ramps, `first_transition_at`, ...) from the moment the command takes effect instead of from the start of the simulation, see [ifm_stochastic_processes.md](ifm_stochastic_processes.md#22-time-varying-parameters).
 
 ### 4.3.6 Get communication network properties
 
@@ -553,6 +555,8 @@ Finally, a "manual_actuator_scada" command can be used to emulate a manual actua
 
 ## 4.4. Cyber configuration
 
+Every option of the information flow model (configuration file, delay, drop and corruption functions, commands, generated networks, build options) is listed in [ifm_configuration.md](ifm_configuration.md).
+
 The cyber layer of power systems is represented in the simulation as a directed graph. Each node and link of the graph has a delay function, a drop function, and a list of corruption functions. These functions are applied sequentially to all information that pass through the associated node or link.
 
 The configuration of the cyber model is done through a json file with 5 main fields:
@@ -631,7 +635,7 @@ Characteristics can also be specified for all links of the same type (i.e. same 
 
 This example sets the characteristics of all links that go from a node with type "RTU" to a node with type "ARP" (and not the other way around). Characteristics given for an individual node (i.e. through the field "link_characteristics") have priority over the ones given for all links of the same type (i.e. through the filed "links_characteristics_by_link_type").
 
-The available delay functions are `fixed` (constant or time-varying delay), `gauss`, and any non-negative distribution (`lognormal`, `gamma`, `exponential`, `uniform`, `pareto`, `weibull`); every delay function accepts `"fifo": true` to preserve message order on the element. The available drop functions are `fixed`, `random` (Bernoulli, constant or time-varying rate), `gilbert_elliott` (bursty loss) and `outage_repair` (alternating UP/DOWN periods driving the element availability). Every numeric parameter may be a function of the simulation time. The syntax, the properties guaranteed (composition along a path, causality, ordering, reproducibility with the optional `[information_flow_model] seed`) and the tests are documented in [ifm_stochastic_processes.md](ifm_stochastic_processes.md). Delay and drop functions are looked up by their `type` in a registry ([FunctionRegistry.h](/Orchestrator/InformationFlowModel/FunctionRegistry.h)): new ones are added to [Orchestrator/ifm-models](/Orchestrator/ifm-models) (bundled in the executable or loaded as a plugin listed in `[information_flow_model] plugins`) without changing the core; corruption functions are still implemented [here](/Orchestrator/InformationFlowModel/CorruptionFunctions.h)
+The available delay functions are `fixed` (constant or time-varying delay), `gauss`, any non-negative distribution (`lognormal`, `gamma`, `exponential`, `uniform`, `pareto`, `weibull`), and `queue` (FIFO servers with a link rate or a service time, a finite buffer and an optional flood, see [ifm_queueing.md](ifm_queueing.md)); every delay function except `queue`, which is FIFO by construction, accepts `"fifo": true` to preserve message order on the element. The available drop functions are `fixed`, `random` (Bernoulli, constant or time-varying rate), `gilbert_elliott` (bursty loss), `outage_repair` (alternating UP/DOWN periods driving the element availability), and `combined`. Every numeric parameter may be a function of the simulation time. The syntax, the properties guaranteed (composition along a path, causality, ordering, reproducibility with the optional `[information_flow_model] seed`) and the tests are documented in [ifm_stochastic_processes.md](ifm_stochastic_processes.md). A seeded offline generator can turn the graph and optional `link_type` hints into a complete queueing network, and Game Master patterns can apply failures or DDoS without restating full functions; see [ifm_network_generator.md](ifm_network_generator.md). Delay and drop functions are looked up by their `type` in a registry ([FunctionRegistry.h](/Orchestrator/InformationFlowModel/FunctionRegistry.h)): new ones are added to [Orchestrator/ifm-models](/Orchestrator/ifm-models) (bundled in the executable or loaded as a plugin listed in `[information_flow_model] plugins`) without changing the core; corruption functions are still implemented [here](/Orchestrator/InformationFlowModel/CorruptionFunctions.h)
 
 Node characteristics can be specified in the same way:
 

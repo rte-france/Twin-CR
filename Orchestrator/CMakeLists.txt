@@ -6,7 +6,7 @@
 # co-simulation of power systems.
 #
 
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.13)
 
 # Release mode by default
 if(NOT CMAKE_BUILD_TYPE)
@@ -87,6 +87,7 @@ if(IFM_BUILD_PLUGIN AND NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR APPLE))
     message(STATUS "IFM plugins are supported on Linux and macOS only: IFM_BUILD_PLUGIN forced OFF")
     set(IFM_BUILD_PLUGIN OFF CACHE BOOL "Build libifm_models.so, loadable through [information_flow_model] plugins" FORCE)
 endif()
+option(IFM_BUILD_TOOLS "Build and install the offline IFM network generator" ON)
 add_subdirectory(ifm-models)
 if(ORCHESTRATOR_BUILD_TESTS)
     add_subdirectory(ifm-models/tests)
@@ -130,5 +131,13 @@ if(IFM_BUILD_PLUGIN AND NOT APPLE)  # Mach-O executables export their global sym
     set_property(TARGET orchestrator_project APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/ifm-plugin-exports.list)
 endif()
 target_compile_definitions(orchestrator_project PRIVATE MI_MALLOC_OVERRIDE=1)
+
+# Stand-in for Dynawo, for the native runs of tests/native (benchmark, TSan)
+option(ORCHESTRATOR_BUILD_MOCKS "Build mock_dynawo" OFF)
+if(ORCHESTRATOR_BUILD_MOCKS)
+    add_executable(mock_dynawo testing/MockDynawo.cpp)
+    target_include_directories(mock_dynawo SYSTEM PRIVATE ${cppzmq_INCLUDE_DIR})
+    target_link_libraries(mock_dynawo PRIVATE nlohmann_json::nlohmann_json pugixml::pugixml ${ZMQ_LIBRARY})
+endif()
 
 install (TARGETS orchestrator_project RUNTIME DESTINATION bin)
