@@ -59,7 +59,7 @@ def control_loss_opf(pp_net, name):
         li = l_index(pp_net)[1]
         return [[name, msv, li]]
     else:
-        _, difficulty, cost, p_redispatch = pp_opf(pp_net, pre_check="load" in name or "gen" in name,
+        _, difficulty, cost, p_redispatch = pp_opf(pp_net, pre_check=False,#"load" in name or "gen" in name,
                                                 available_time=time_available_by_contingency.get(name))
 
         abs_redispatch = np.abs(p_redispatch)
@@ -248,6 +248,9 @@ class ContingencyFinder:
     def update_network(self, net, governor_kgover=None, loadflow=True):
         global network, pp_net, voltage_levels
         network = net
+        self.lines = network.get_lines()
+        self.transformers = network.get_2_windings_transformers()
+        self.generators = network.get_generators()
 
         if self.mode in ["opf", "vsi"]:
             if loadflow:
@@ -271,8 +274,10 @@ class ContingencyFinder:
             # Generators setpoints can be below min (for example if they are starting). They are then not controllable
             pp_net.gen.loc[pp_net.gen["p_mw"] < pp_net.gen["min_p_mw"], "controllable"] = False
             pp_net.gen["min_p_mw"] = pp_net.gen[["min_p_mw", "p_mw"]].min(axis=1)
+            pp_net.sgen["min_p_mw"] = pp_net.sgen[["min_p_mw", "p_mw"]].min(axis=1)
             # Generators are sometimes slightly above max (from iidm sent by Game Master, was not the case in the docs/example file)
             pp_net.gen["max_p_mw"] = pp_net.gen[["max_p_mw", "p_mw"]].max(axis=1)
+            pp_net.sgen["max_p_mw"] = pp_net.sgen[["max_p_mw", "p_mw"]].max(axis=1)
             self.pp_net = pp_net
 
             substation_clusters = get_clusters(25)
@@ -351,15 +356,12 @@ class ContingencyFinder:
             #network.write_network_area_diagram_svg('initial.svg')
     
     def get_contingency_type(self, contingency_name):
-        transformers = network.get_2_windings_transformers()
-        generators = network.get_generators()
-        lines = network.get_lines()
 
-        if contingency_name in lines.index:
+        if contingency_name in self.lines.index:
             return "line"
-        elif contingency_name in generators.index:
+        elif contingency_name in self.generators.index:
             return "generator"
-        elif contingency_name in transformers.index:
+        elif contingency_name in self.transformers.index:
             return "transformer"
         else:
             return "group"
@@ -394,8 +396,9 @@ class ContingencyFinder:
                 elements = list(lines.index) 
                 elements += list(transformers.index) # + list(generators.index)
 
-            load_groups = self.load_groups
-            gen_groups = self.gen_groups
+            if self.mode == "vsi":
+                load_groups = self.load_groups
+                gen_groups = self.gen_groups
 
         print("Starting contingency analysis")
         if self.n_jobs > 1:

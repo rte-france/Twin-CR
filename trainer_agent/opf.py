@@ -556,12 +556,14 @@ def _pypowsybl_to_pandapower(psn, governor_kgover=None):
     # lines = lines.join(vlevels, on="voltage_level1_id")
     # all_lim = all_lim[~all_lim.index.isin(lines.loc[lines["nominal_v"] < 200].index)]
     cur_lim = all_lim[all_lim.index.get_level_values("type") == "CURRENT"]
+    # cur_lim = all_lim[all_lim["type"] == "CURRENT"]
     line_ilim = (
         cur_lim[cur_lim["element_type"] == "LINE"]
         .groupby("element_id")["value"].min()
     )
     trafo_ilim = (
         cur_lim[(cur_lim["element_type"] == "TWO_WINDINGS_TRANSFORMER") &
+                # (cur_lim["side"] == "TWO")]
                 (cur_lim.index.get_level_values("side") == "TWO")]
         .groupby("element_id")["value"].min()
     )

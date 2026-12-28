@@ -90,7 +90,7 @@ class TrainerAgent:
 
     async def apply_worst_contingency(self):
         self.update_iidm()
-        contingencies = self.finder.find_contingency(include_failing=False, voltage_thresh=self.voltage_thresh, mode="opf", include_pairs=self.include_pairs)
+        contingencies = self.finder.find_contingency(include_failing=False, voltage_thresh=self.voltage_thresh, include_pairs=self.include_pairs)
 
         if self.max_difficulty is not None:
             contingencies = contingencies[contingencies["difficulty_10"] <= self.max_difficulty]
@@ -109,8 +109,8 @@ class TrainerAgent:
                     dsl_command += f"at [now , now + 10 seconds ] with law \"linear\", decrease load \"{load}\" input \"P\" by {-INCREASE_LOAD_PERCENT}%;\n"
         elif "_+_" in contingency_name:
             idx = contingency_name.find("_+_")
-            dsl_command = f"open {self.finder.get_contingency_type(contingency_name[:idx])} \"{contingency_name[:idx]}\";"
-            dsl_command = f"open {self.finder.get_contingency_type(contingency_name[idx+3:])} \"{contingency_name[idx+3:]}\";"
+            dsl_command = f"open {self.finder.get_contingency_type(contingency_name[:idx])} \"{contingency_name[:idx]}\"; "
+            dsl_command += f"open {self.finder.get_contingency_type(contingency_name[idx+3:])} \"{contingency_name[idx+3:]}\";"
         else:
             dsl_command = f"open {contingencies.iloc[0]['component_type']} \"{contingencies.iloc[0].name}\";"
 
