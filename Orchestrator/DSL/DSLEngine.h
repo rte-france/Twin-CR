@@ -217,6 +217,13 @@ class DSLEngine {
          * Run the point actions due at 'now'.
          */
         void applyDuePointActions(double now);
+
+        /**
+         * What the model refused since the last tick of the changes that were already answered goes to the list of the
+         * events: an element passed over to the event that sent its staggered change, and a JSON command, which no
+         * event sent, to a JsonCommandEvent added for it. Assumes mutex_ is already held by the caller.
+         */
+        void reportRefusedChanges();
         /**
          * Recompute the status of a chain of enclosing calls, innermost first. Takes the parent rather than the
          * child, so it still works once the child has been erased from events_.
@@ -257,6 +264,8 @@ class DSLEngine {
         double start_time_;
         unsigned long tick_index_;
         double next_tick_time_;  // Not serialized: re-derived from start_time/time and period_ on (re)construction
+        size_t passed_over_reported_ = 0;  // Not serialized: the lists of the handler start again with the session
+        size_t not_applied_reported_ = 0;
 
         mutable std::mutex mutex_;
 };

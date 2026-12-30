@@ -57,6 +57,24 @@ class DSLEvent : public std::enable_shared_from_this<DSLEvent> {
         const std::optional<unsigned long>& getParentEventId() const { return parent_event_id_; }
         const std::optional<std::string>& getTag() const { return tag_; }
         void setTag(std::optional<std::string> tag) { tag_ = std::move(tag); }
+        /**
+         * Why the event was not applied when it came due, as the user reads it in the list of the events; empty when
+         * it was applied or is yet to come. For a trigger that arms again: why its last firing was not applied.
+         */
+        const std::string& getRefusal() const { return refusal_; }
+
+        /**
+         * The elements that a staggered change of the event passed over, each with the reason: the event was applied,
+         * and the change did not reach them when their turn came.
+         */
+        const std::vector<std::string>& getPassedOver() const { return passed_over_; }
+
+        /**
+         * Whether the event sent the staggered change that passed this element over: it sent the command of that change
+         * at the instant the change started. No event does unless it holds commands.
+         */
+        virtual bool sentStaggeredChangeOf(const PassedOverElement&) const { return false; }
+        void reportPassedOver(const PassedOverElement& passed) { passed_over_.push_back(passed.text); }
 
         /**
          * "Delete" semantics: a Ready event is removed outright by DSLEngine (not via this call);
@@ -71,7 +89,7 @@ class DSLEvent : public std::enable_shared_from_this<DSLEvent> {
 
         template<class Archive>
         void serialize(Archive& ar) {
-            ar(id_, dsl_text_, generation_time_, source_, parent_event_id_, tag_, status_);
+            ar(id_, dsl_text_, generation_time_, source_, parent_event_id_, tag_, status_, refusal_, passed_over_, staggered_sent_at_);
         }
 
     protected:
@@ -82,6 +100,9 @@ class DSLEvent : public std::enable_shared_from_this<DSLEvent> {
         std::optional<unsigned long> parent_event_id_;
         std::optional<std::string> tag_; // fully-qualified tag key, if `tagged` was used
         DSLStatus status_ = DSLStatus::Ready;
+        std::string refusal_;
+        std::vector<std::string> passed_over_;
+        std::vector<double> staggered_sent_at_;  // the instants at which the event sent a staggered change of the network
 };
 SER20_REGISTER_TYPE(DSLEvent);
 CHECK_SERIALIZABLE(DSLEvent);
@@ -108,9 +129,12 @@ class ActionEvent : public DSLEvent {
 
         double getExecutionTime() const { return execution_time_; }
         const std::vector<nlohmann::json>& getPayloads() const { return payloads_; }
+        bool sentStaggeredChangeOf(const PassedOverElement& passed) const override;
 
         /**
-         * Applies every payload via ScenarioHandler::applyScenario(Mode::Execute) and marks Completed.
+         * Applies every payload via ScenarioHandler::applyScenario(Mode::Execute) and marks Completed. A payload that
+         * cannot be applied in the state the simulation is in does not leave this call: the event ends as Interrupted
+         * and keeps the reason (getRefusal).
          */
         void execute(ScenarioHandlerInterface& scenario_handler);
 
@@ -224,9 +248,10 @@ class RampEvent : public DSLEvent {
         }
 
         /**
-         * Renders the (possibly partial, if interrupted) ramp as a DSL line, annotated with the
-         * actual final time (end_time, which may be < the originally requested interval_end if
-         * interrupted) and the actual final value/percentage reached for every target.
+         * Renders the (possibly partial, if interrupted) ramp as DSL, annotated with the actual final time (end_time,
+         * which may be < the originally requested interval_end if interrupted) and the actual final value/percentage
+         * reached for every target. A partial ramp has what it reached as its target and carries no tag; when its
+         * elements each started from their own value, there is one line for each.
          */
         std::string describeInterval(double end_time) const;
 
@@ -238,6 +263,9 @@ class RampEvent : public DSLEvent {
         }
 
     private:
+        /** The action with, as its target, what the ramp had reached for this element at that fraction of its interval. */
+        std::string partialActionText(const RampTarget& target, double fraction) const;
+
         std::vector<RampTarget> targets_;
         RampParameters parameters_;
 };
@@ -277,6 +305,7 @@ class ConditionalEvent : public DSLEvent {
          */
         const nlohmann::json& getConditionExpr() const { return condition_expr_; }
         const std::vector<nlohmann::json>& getActionPayloads() const { return action_payloads_; }
+        bool sentStaggeredChangeOf(const PassedOverElement& passed) const override;
         /**
          * The call triggered by the conditional, when it is a function call, else empty.
          * Eg. when load "01_1" output "P" > 200, isolate("01_1_breaker", "02_1");
@@ -288,6 +317,16 @@ class ConditionalEvent : public DSLEvent {
          * Update the RearmState and fires every payload via ScenarioHandler::applyScenario(Mode::Execute) depending on if 'condition_is_true'.
          */
         bool evaluate(ScenarioHandlerInterface& scenario_handler, bool condition_is_true);
+
+        /** Whether the last call of evaluate found the condition true and could not apply the action. */
+        bool refusedAtLastEvaluation() const { return refused_at_last_evaluation_; }
+
+        /**
+         * The trigger fired and the function it calls could not be expanded in the state the simulation is in: nothing
+         * of the function runs. As for an action that is refused: a when ends as Interrupted, a when_rearming loses
+         * that firing, and the trigger keeps the reason.
+         */
+        void callNotExpanded(const std::string& reason);
 
         void interrupt() override {
             if (status_ == DSLStatus::Ready || status_ == DSLStatus::Ongoing) status_ = DSLStatus::Interrupted;
@@ -307,6 +346,7 @@ class ConditionalEvent : public DSLEvent {
         std::vector<nlohmann::json> action_payloads_;  // what to execute once triggered, one per targeted element
         std::optional<std::string> dependency_tag_;  // for After
         std::string action_call_source_;  // set instead of action_payloads_ when the body is a function call
+        bool refused_at_last_evaluation_ = false;  // not part of the dump: it holds for one tick
         RearmState rearm_state_ = RearmState::Armed;
         int activation_count_ = 0;
 };
@@ -355,6 +395,44 @@ class FunctionCallEvent : public DSLEvent {
 };
 SER20_REGISTER_TYPE(FunctionCallEvent);
 CHECK_SERIALIZABLE(FunctionCallEvent);
+
+/**
+ * A change of the network that no statement sent: a JSON command (from an interface or from the scenario file) that was
+ * accepted when it arrived, and that the model refused when it was applied, whole or for an element of its stagger.
+ * The engine adds one to its events for such a command only, once the refusal is known, so that the refusal is shown
+ * where those of the statements are. It is over from the start: there is nothing to run, to cancel or to edit.
+ */
+class JsonCommandEvent : public DSLEvent {
+    public:
+        JsonCommandEvent() = default;
+        /**
+         * With a refusal, the command was not applied (Interrupted). With none, it was applied except on the elements
+         * passed over that are reported next (Completed). 'time' is when the change was applied, or started.
+         */
+        JsonCommandEvent(unsigned long id, nlohmann::json command, double generation_time, double time, std::string refusal = "") :
+            DSLEvent(id, command.dump(), generation_time, "JSON command", std::nullopt),
+            command_(std::move(command)),
+            time_(time) {
+                status_ = refusal.empty() ? DSLStatus::Completed : DSLStatus::Interrupted;
+                refusal_ = std::move(refusal);
+            }
+
+        double getTime() const { return time_; }
+        bool sentStaggeredChangeOf(const PassedOverElement& passed) const override;
+
+        void interrupt() override {}
+
+        template<class Archive>
+        void serialize(Archive& ar) {
+            ar(ser20::base_class<DSLEvent>(this), command_, time_);
+        }
+
+    private:
+        nlohmann::json command_;
+        double time_ = 0.0;
+};
+SER20_REGISTER_TYPE(JsonCommandEvent);
+CHECK_SERIALIZABLE(JsonCommandEvent);
 
 /**
  * Aggregates a set of child statuses as:

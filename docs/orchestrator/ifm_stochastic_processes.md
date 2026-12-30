@@ -13,7 +13,7 @@ or by type) is described in [README.md, section 4.4](README.md#44-cyber-configur
 | Drop functions | `fixed`, `random` (Bernoulli, constant or time-varying rate), `gilbert_elliott` (bursty loss, two-state Markov chain), `outage_repair` (alternating UP/DOWN periods driving the element availability and the CG mechanism) |
 | Reproducibility | Every element derives independent random streams from `([information_flow_model] seed, element name, stream id)` with a stable hash: same configuration and same seed give the same results with the same standard library (the `std::` distributions differ between libstdc++ and libc++) |
 | Dump and replay | Every function state, including RNG state and the two-state trajectories, round-trips through the dump/replay archives |
-| Live state | `getElementState()` reports the live state of an element (availability, Markov state, next transition, last FIFO departure) |
+| Live state | `getElementState()` reports the live state of an element (availability, Markov state, next transition, last FIFO departure); the commands `get_node_state`, `get_link_state` and `get_network_state` return it |
 
 The code is split between the core and a models library, so that a new model does not touch the core:
 
@@ -38,7 +38,8 @@ The models reach the executable in one of two ways, from the same sources:
   is loaded with `dlopen` before the cyber configuration is parsed (and before a dump is restored). It is not linked
   against the core: its registry and ser20 symbols resolve against the executable, which exports exactly those
   (`Orchestrator/ifm-plugin-exports.list`). Only the same compiler and dependency versions as the executable are
-  supported (C++ ABI).
+  supported (C++ ABI), and the plugin must be built from the sources of that executable: the classes a model
+  derives from change with them, and a plugin built from other sources is not detected when it is loaded.
 
 ```toml
 [information_flow_model]
@@ -50,6 +51,8 @@ Without the models (bundled off, no plugin) a configuration using them is refuse
 types, e.g. `Unknown function type 'outage_repair'. Available types: fixed (core) random (core)`.
 
 ## 2. Configuration
+
+The reference of every option, with the queue, the patterns and the generator, is [ifm_configuration.md](ifm_configuration.md).
 
 ### 2.1. Simulation seed
 
@@ -236,6 +239,7 @@ paused, a delayed command) and prints every reply.
 - A dump containing plugin functions needs the same plugin listed in the configuration used for the replay.
 - A plugin cannot be unloaded or reloaded in a running process; the Docker image installs `libifm_models.so` in `lib`
   but the compose files do not reference it (the models are bundled by default).
-- `getNodeState`/`getLinkState` are not exposed as scenario commands or on the Game Master view.
+- The Game Master view does not show the state of an element; the commands `get_node_state`, `get_link_state` and
+  `get_network_state` return it ([ifm_configuration.md, section 7.4](ifm_configuration.md#74-state-of-the-elements)).
 - A Game Master command replaces a drop function; replacing an `outage_repair` restarts its trajectory (the previous
   one is invalidated through a generation counter, so no stale callback fires).

@@ -21,6 +21,7 @@ co-simulation of power systems.
 #include <cassert>
 #include <filesystem>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -56,6 +57,100 @@ class NetworkGraph {
         NetworkGraph(std::filesystem::path cyber_config_path, const std::string& scada_location, std::optional<nlohmann::json> cycosim_config, uint64_t seed = 0);
 
         NetworkGraph() = default;  // Default constructor needed for deserialization
+        NetworkGraph(const NetworkGraph&) = delete;  // Its elements point to it (CommunicationElement::setGraph)
+        NetworkGraph& operator=(const NetworkGraph&) = delete;
+
+        /** Where propagate() starts on the path of a message. */
+        enum class From { kStart, kAfterNode, kAfterLink };
+
+        /**
+         * The elements of the path of a message, in the order of the information flow model: each node, then the link
+         * to the next one, the destination last; true as soon as one of them loses or holds the message. From the start
+         * for a new message (InformationFlowModel::propagateInformation), or after the element of a message that it
+         * held (carryOn()): the node path[hop] (kAfterNode), or the link from path[hop] to path[hop + 1] (kAfterLink).
+         * One body for both, so that a change of the propagation is made once; for a new message the code is that of
+         * the propagation alone.
+         */
+        template <From kFrom, class T>
+        [[gnu::always_inline]] inline bool propagate(T& info, size_t hop = 0) const {
+            return propagate<kFrom>(this, info, hop);
+        }
+
+        /**
+         * propagate() with the graph read through 'graph' (a pointer) at each element, as InformationFlowModel reads its
+         * own: the code of a new message is then the one it always had.
+         */
+        template <From kFrom, class Graph, class T>
+        [[gnu::always_inline]] static inline bool propagate(const Graph& graph, T& info, size_t hop = 0) {
+            graaf::vertex_id_t sender;
+            graaf::vertex_id_t receiver;
+            bool dropped = false;
+
+            if constexpr (kFrom == From::kStart) {
+                // A path of at least one element (the caller checks it)
+                // Case: routing with a single element
+                if (info.path.size() == 1) {
+                    receiver = info.path.front();
+                    dropped = graph->getNode(receiver).apply(info);
+                    return dropped;
+                }
+            }
+
+            // Case: routing with multiple elements
+            auto it = info.path.begin();
+            [[maybe_unused]] bool skip_node = false;
+            if constexpr (kFrom != From::kStart) {
+                it += static_cast<std::ptrdiff_t>(hop);
+                if constexpr (kFrom == From::kAfterLink) it++;  // on from the node the link goes to
+                if (it + 1 >= info.path.end()) {
+                    // The destination is next (after a link), or is the element itself (after a node)
+                    if constexpr (kFrom == From::kAfterLink) return graph->getNode(*it).apply(info);
+                    return false;
+                }
+                skip_node = kFrom == From::kAfterNode;  // the node that held it is behind it
+            }
+            sender = *it;
+            it++;
+            do {
+                receiver = *it;
+
+                if (sender == receiver) {
+                    it++;
+                    continue;
+                }
+
+                if constexpr (kFrom == From::kAfterNode) {
+                    if (!skip_node) {
+                        dropped = graph->getNode(sender).apply(info);
+                        if (dropped)
+                            return true;
+                    }
+                    skip_node = false;
+                } else {
+                    dropped = graph->getNode(sender).apply(info);
+                    if (dropped)
+                        return true;
+                }
+
+                dropped = graph->getLink(sender, receiver).apply(info);
+                if (dropped)
+                    return true;
+
+                sender = *it;
+                it++;
+            } while (it != info.path.end());
+
+            dropped = graph->getNode(receiver).apply(info);
+            return dropped;
+        }
+
+        /**
+         * A message that an element held goes on from it: the rest of its path (propagate()), then its delivery at its
+         * time_received, unless an element loses or holds it. 'hop' is where the element is (positionIn()), 'link'
+         * whether it is a link; a hop off the path loses the message, with an error.
+         */
+        void carryOn(MeasurementReceived& info, size_t hop, bool link);
+        void carryOn(ControlReceived& info, size_t hop, bool link);
 
         CommunicationNode& getNode(graaf::vertex_id_t id) const { return *graph_fast_node_accesser_[id]; }
         std::shared_ptr<CommunicationNode> getNodePtr(graaf::vertex_id_t id) { return graph_fast_node_accesser_[id]; }
@@ -72,6 +167,9 @@ class NetworkGraph {
         }
 
         void addMonitoredPaths(const std::string& scada_location);
+
+        /** Logs, once, the links with a backup path in one direction only. */
+        void reportOneWayBackups() const;
 
         /**
          * Get the list of vertices (by vertex_id) from the CommunicationNode with name 'source' to the one with name 'destination'
@@ -91,6 +189,11 @@ class NetworkGraph {
          * If mode is set to Execute, it is parsed and actually implemented
          */
         void addCharacteristicsToLink(std::string source, std::string destination, const nlohmann::json::basic_json::value_type& characteristics, Mode mode=Mode::Execute);
+
+        /**
+         * End the contingency patterns of every node and link. Returns the number of elements that carried one.
+         */
+        size_t clearContingencies();
 
         CommunicationLink& getLinkOrThrow(std::string source, std::string destination) const {
             if (!node_name_to_id_.contains(source))
@@ -181,6 +284,8 @@ class NetworkGraph {
             for (auto& [key, edge] : edges) {
                 graph_.add_edge(key.first, key.second, edge);
             }
+            for (graaf::vertex_id_t i = 0; i < graph_fast_node_accesser_.size(); i++) graph_fast_node_accesser_[i]->setGraph(this, i, i, false);
+            for (auto& [key, link] : graph_fast_link_accesser_) link->setGraph(this, key.first, key.second, true);
             // Orchestrator callbacks are not part of the dump
             rescheduleAvailabilityProcesses();
         }
@@ -188,6 +293,8 @@ class NetworkGraph {
     private:
         void addCommunicationNodeToGraph(std::string name, std::string type);
         void addCommunicationLinkToGraph(std::string source, std::string destination, std::string channel_type);
+        template <class T>
+        void carryOnFrom(T& info, size_t hop, bool link);
         std::optional<std::vector<graaf::vertex_id_t>> breadthFirstSearchWithCache(graaf::vertex_id_t source, graaf::vertex_id_t destination);
 
         /**

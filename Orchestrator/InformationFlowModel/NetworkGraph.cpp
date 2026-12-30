@@ -19,6 +19,7 @@ co-simulation of power systems.
 #include <regex>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cassert>
 #include <memory>
 #include <stdexcept>
@@ -189,6 +190,8 @@ seed_(seed) {
             }
         }
     }
+
+    reportOneWayBackups();
 
     // Workaround json not releasing memory (https://github.com/nlohmann/json/issues/1924)
     config.clear();
@@ -372,6 +375,7 @@ void NetworkGraph::addCommunicationNodeToGraph(std::string node_name, std::strin
         throw std::runtime_error("Expected graaf node_id to be incremented one by one for each element");
     }
     node->setSeed(seed_, node_name);
+    node->setGraph(this, node_graph_id, node_graph_id, false);
     graph_fast_node_accesser_.push_back(node);
     node_name_to_id_[node_name] = node_graph_id;
 }
@@ -385,6 +389,7 @@ void NetworkGraph::addCommunicationLinkToGraph(std::string source, std::string d
 
     auto link = std::make_shared<CommunicationLink>(source, destination, channel_type);
     link->setSeed(seed_, link_name);
+    link->setGraph(this, node_name_to_id_[source], node_name_to_id_[destination], true);
     graph_.add_edge(node_name_to_id_[source], node_name_to_id_[destination], link);
     graph_fast_link_accesser_.insert({{node_name_to_id_[source], node_name_to_id_[destination]}, link});
 }
@@ -395,38 +400,94 @@ void NetworkGraph::addCharacteristicsToNode(std::string node_name, const nlohman
     try {
         auto& node = getNode(node_name_to_id_[node_name]);
 
+        // The corruption list first: a drop function can make the element available again, and the states that are
+        // sent again at that moment cross the element as the command leaves it
+        if (characteristics.contains("corruption_functions")) {
+            node.setCorruptionFunctions(characteristics["corruption_functions"], mode);
+        }
+        // The backup before the primary's functions: a failure given in the same command is then an outage it sees
+        if (characteristics.contains("backup")) {
+            node.setBackup(characteristics["backup"], mode);
+        }
         if (characteristics.contains("delay_function")) {
             node.setDelayFunction(characteristics["delay_function"], mode);
         }
         if (characteristics.contains("drop_function")) {
             node.setDropFunction(characteristics["drop_function"], mode);
         }
-        if (characteristics.contains("corruption_functions")) {
-            node.clearCorruptionFunctions(mode);
-            for (const auto& corruption : characteristics["corruption_functions"]) {
-                node.addCorruptionFunction(corruption, mode);
-            }
-        }
     } catch (const nlohmann::detail::type_error& e) {
         throw std::invalid_argument("Invalid node characteristics: " + std::string(e.what()) + " in:\n" + characteristics.dump());
     }
+}
+
+void NetworkGraph::reportOneWayBackups() const {
+    // A backup belongs to one direction of a link: a link with one in a single direction is accepted, and said once
+    std::vector<std::string> one_way;
+    for (const auto& [ends, link] : graph_fast_link_accesser_) {
+        if (!link->hasBackup()) continue;
+        auto reverse = graph_fast_link_accesser_.find({ends.second, ends.first});
+        if (reverse == graph_fast_link_accesser_.end() || !reverse->second->hasBackup()) one_way.push_back(link->getSource() + " to " + link->getDestination());
+    }
+    if (one_way.empty()) return;
+    std::sort(one_way.begin(), one_way.end());
+    std::string list;
+    for (size_t i = 0; i < one_way.size() && i < 10; i++) list += (i ? ", " : "") + one_way[i];
+    if (one_way.size() > 10) list += ", ...";
+    spdlog::warn("Information flow model: {} link(s) have a backup path in one direction only (none in the other direction): {}", one_way.size(), list);
+}
+
+void NetworkGraph::carryOn(MeasurementReceived& info, size_t hop, bool link) {
+    carryOnFrom(info, hop, link);
+}
+
+void NetworkGraph::carryOn(ControlReceived& info, size_t hop, bool link) {
+    carryOnFrom(info, hop, link);
+}
+
+template <class T>
+void NetworkGraph::carryOnFrom(T& info, size_t hop, bool link) {
+    if (hop + (link ? 1 : 0) >= info.path.size()) {
+        spdlog::error("A message held by an element that is not on its path is lost: {}", std::string(info));
+        return;
+    }
+    if (link ? propagate<From::kAfterLink>(info, hop) : propagate<From::kAfterNode>(info, hop)) return;
+    const double time = info.time_received;
+    Orchestrator::get().emitLater(std::move(info), time);
+}
+
+size_t NetworkGraph::clearContingencies() {
+    std::vector<CommunicationElement*> elements;
+    for (auto& [_, node] : graph_.get_vertices()) elements.push_back(node.get());
+    for (auto& [_, link] : graph_.get_edges()) elements.push_back(link.get());
+    // Two passes. The end of a failure makes its element available again, and the states that are sent again at that
+    // moment cross other elements: every contingency laid over corruption functions is ended before any failure is
+    std::vector<char> changed(elements.size());
+    for (size_t i = 0; i < elements.size(); i++) changed[i] = elements[i]->endCorruptionContingencies();
+    size_t cleared = 0;
+    for (size_t i = 0; i < elements.size(); i++) {
+        if (elements[i]->clearContingencies() || changed[i]) cleared++;
+    }
+    return cleared;
 }
 
 void NetworkGraph::addCharacteristicsToLink(std::string source, std::string destination, const nlohmann::json::basic_json::value_type &characteristics, Mode mode) {
     try {
         auto& link = getLinkOrThrow(source, destination);
 
+        // The corruption list first: a drop function can make the element available again, and the states that are
+        // sent again at that moment cross the element as the command leaves it
+        if (characteristics.contains("corruption_functions")) {
+            link.setCorruptionFunctions(characteristics["corruption_functions"], mode);
+        }
+        // The backup before the primary's functions: a failure given in the same command is then an outage it sees
+        if (characteristics.contains("backup")) {
+            link.setBackup(characteristics["backup"], mode);
+        }
         if (characteristics.contains("delay_function")) {
             link.setDelayFunction(characteristics["delay_function"], mode);
         }
         if (characteristics.contains("drop_function")) {
             link.setDropFunction(characteristics["drop_function"], mode);
-        }
-        if (characteristics.contains("corruption_functions")) {
-            link.clearCorruptionFunctions(mode);
-            for (const auto& corruption : characteristics["corruption_functions"]) {
-                link.addCorruptionFunction(corruption, mode);
-            }
         }
     } catch (const nlohmann::detail::type_error& e) {
         throw std::invalid_argument("Invalid link characteristics: " + std::string(e.what()) + " in:\n" + characteristics.dump());

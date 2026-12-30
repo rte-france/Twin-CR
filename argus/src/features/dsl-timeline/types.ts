@@ -6,7 +6,9 @@ This file is part of Twin-CR, a platform for real-time cyber-physical
 co-simulation of power systems.
 */
 
-export type DslEventKind = "action" | "ramp" | "conditional" | "function_call";
+// "json_command": a JSON command that changes the network, listed only when the model refused it, whole or for some of
+// its elements, after it was accepted. Its text is the command, not a DSL statement.
+export type DslEventKind = "action" | "ramp" | "conditional" | "function_call" | "json_command";
 export type DslEventStatus = "ready" | "ongoing" | "completed" | "interrupted";
 
 // Output of DSLEngine::listEvents() (Orchestrator/DSL/DSLEngine.cpp), from GET /queue/list.
@@ -16,6 +18,10 @@ export type DslEvent = {
   tag: string | null;
   source: string;
   describe: string;
+  // Why the event was not applied when it came due (or, for a trigger that arms again, its last firing); absent otherwise
+  refusal?: string;
+  // The elements that a staggered change of the event did not reach, each with the reason; absent when there is none
+  passed_over?: string[];
   kind: DslEventKind;
   execution_time?: number;
   interval_start?: number;
