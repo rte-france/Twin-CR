@@ -1,10 +1,132 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "DropFunction",
-  "type": "object",
   "description": "Drop function applied to links or nodes",
-  "oneOf": [
-    {
+  "type": "object",
+  "definitions": {
+    "selectiveTopics": {
+      "type": "array",
+      "description": "Topics of the messages selected; '*' stands for any text. The topic of a measurement is its source; every command of the HMI or of a scenario has the topic HMI",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "selectiveDestinations": {
+      "type": "array",
+      "description": "Elements the messages selected are sent to (for a command, the substation); '*' stands for any text",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "selectiveSignals": {
+      "type": "array",
+      "description": "Identifiers of the messages selected; '*' stands for any text",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "selectiveKinds": {
+      "type": "array",
+      "description": "Kinds of the messages selected (default: all three); the general interrogation is never selected",
+      "minItems": 1,
+      "items": {
+        "enum": [
+          "analogue",
+          "status",
+          "control"
+        ]
+      }
+    },
+    "selectiveShare": {
+      "type": "number",
+      "description": "Share of the topics, of the destinations or of the signals (see per) selected, chosen from their names and selection_seed: the same on every element",
+      "exclusiveMinimum": 0,
+      "maximum": 1
+    },
+    "selectivePer": {
+      "enum": [
+        "topic",
+        "destination",
+        "signal"
+      ],
+      "description": "What the share is taken over; needs share",
+      "default": "topic"
+    },
+    "selectiveRate": {
+      "type": "number",
+      "description": "Probability that a selected message is lost",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "default": 1
+    },
+    "selectiveSelectionSeed": {
+      "type": "integer",
+      "description": "Seed of the choice made by share; needs share",
+      "minimum": 0,
+      "default": 0
+    },
+    "selectiveNeedsASelector": {
+      "anyOf": [
+        {
+          "required": [
+            "topics"
+          ]
+        },
+        {
+          "required": [
+            "destinations"
+          ]
+        },
+        {
+          "required": [
+            "signals"
+          ]
+        },
+        {
+          "required": [
+            "kinds"
+          ]
+        },
+        {
+          "required": [
+            "share"
+          ],
+          "properties": {
+            "share": {
+              "exclusiveMaximum": 1
+            }
+          }
+        }
+      ]
+    },
+    "selectivePerNeedsAShare": {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "per"
+            ]
+          },
+          {
+            "required": [
+              "selection_seed"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "share"
+        ]
+      }
+    },
+    "fixed": {
       "title": "FixedDropFunction",
       "type": "object",
       "description": "Always drops or never drops",
@@ -19,24 +141,584 @@
           "description": "true = always drop, false = never drop"
         }
       },
-      "required": ["type", "value"]
+      "required": [
+        "type",
+        "value"
+      ]
     },
-    {
+    "random": {
       "title": "RandomDropFunction",
       "type": "object",
-      "description": "Drops randomly with a given probability",
+      "description": "Drops randomly with a given probability (0.0-1.0)",
       "properties": {
         "type": {
           "type": "string",
-          "const": "random",
-          "description": "Drop probability"
+          "const": "random"
         },
         "value": {
-          "type": "number",
-          "description": "Probability of dropping the message (0.0-1.0)"
+          "$ref": "time_function.json"
+        },
+        "relative_times": {
+          "type": "boolean",
+          "description": "Whether the times of the function are relative to its activation, instead of simulation times",
+          "default": false
         }
       },
-      "required": ["type", "value"]
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "gilbert_elliott": {
+      "title": "GilbertElliottDropFunction",
+      "type": "object",
+      "description": "Losses in bursts: random alternation of good and bad periods",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "gilbert_elliott"
+        },
+        "mean_good_duration": {
+          "type": "number",
+          "description": "Mean duration of the good periods (s)",
+          "exclusiveMinimum": 0
+        },
+        "mean_bad_duration": {
+          "type": "number",
+          "description": "Mean duration of the bad periods (s)",
+          "exclusiveMinimum": 0
+        },
+        "p_loss_good": {
+          "$ref": "time_function.json",
+          "description": "Loss probability in the good periods, in [0, 1] (default: 0)"
+        },
+        "p_loss_bad": {
+          "$ref": "time_function.json",
+          "description": "Loss probability in the bad periods, in [0, 1] (default: 1)"
+        },
+        "start_bad": {
+          "type": "boolean",
+          "description": "Whether to start with a bad period",
+          "default": false
+        },
+        "relative_times": {
+          "type": "boolean",
+          "description": "Whether the times of the function are relative to its activation, instead of simulation times",
+          "default": false
+        }
+      },
+      "required": [
+        "type",
+        "mean_good_duration",
+        "mean_bad_duration"
+      ]
+    },
+    "outage_repair": {
+      "title": "OutageRepairDropFunction",
+      "type": "object",
+      "description": "Outages: random alternation of up periods, and down periods in which everything is dropped and the element is unavailable",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "outage_repair"
+        },
+        "up_duration": {
+          "$ref": "duration.json"
+        },
+        "down_duration": {
+          "$ref": "duration.json"
+        },
+        "start_up": {
+          "type": "boolean",
+          "description": "Whether to start with an up period",
+          "default": true
+        },
+        "first_transition_at": {
+          "type": "number",
+          "description": "Time of the first transition (s), random if not given. Must not be in the past"
+        },
+        "relative_times": {
+          "type": "boolean",
+          "description": "Whether the times of the function are relative to its activation, instead of simulation times",
+          "default": false
+        }
+      },
+      "required": [
+        "type",
+        "up_duration",
+        "down_duration"
+      ],
+      "examples": [
+        {
+          "type": "outage_repair",
+          "relative_times": true,
+          "first_transition_at": 0.5,
+          "up_duration": {
+            "type": "exponential",
+            "mean": 5
+          },
+          "down_duration": {
+            "type": "lognormal",
+            "mean": 1,
+            "stddev": 0.5
+          }
+        }
+      ]
+    },
+    "selective": {
+      "title": "SelectiveDropFunction",
+      "type": "object",
+      "description": "Loses the messages that pass every selector given, with probability \"rate\"; the element stays in service. At least one of \"topics\", \"destinations\", \"signals\", \"kinds\", or a \"share\" below 1",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "selective"
+        },
+        "topics": {
+          "$ref": "#/definitions/selectiveTopics"
+        },
+        "destinations": {
+          "$ref": "#/definitions/selectiveDestinations"
+        },
+        "signals": {
+          "$ref": "#/definitions/selectiveSignals"
+        },
+        "kinds": {
+          "$ref": "#/definitions/selectiveKinds"
+        },
+        "share": {
+          "$ref": "#/definitions/selectiveShare"
+        },
+        "per": {
+          "$ref": "#/definitions/selectivePer"
+        },
+        "rate": {
+          "$ref": "#/definitions/selectiveRate"
+        },
+        "selection_seed": {
+          "$ref": "#/definitions/selectiveSelectionSeed"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "examples": [
+        {
+          "type": "selective",
+          "topics": [
+            "substation_*"
+          ],
+          "destinations": [
+            "SCADA"
+          ],
+          "kinds": [
+            "analogue",
+            "status"
+          ],
+          "share": 0.5,
+          "per": "topic",
+          "rate": 0.5,
+          "selection_seed": 7
+        }
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$ref": "#/definitions/selectiveNeedsASelector"
+        },
+        {
+          "$ref": "#/definitions/selectivePerNeedsAShare"
+        }
+      ]
+    },
+    "combined": {
+      "title": "CombinedDropFunction",
+      "type": "object",
+      "description": "Several drop functions on one element: a message is lost if any of them loses it, and the element is available if all of them say so",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "combined"
+        },
+        "functions": {
+          "type": "array",
+          "description": "Drop functions, each with its own random stream. Not a pattern: a pattern is sent as the drop function itself",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/function"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "functions"
+      ],
+      "examples": [
+        {
+          "type": "combined",
+          "functions": [
+            {
+              "type": "gilbert_elliott",
+              "mean_good_duration": 10,
+              "mean_bad_duration": 0.5,
+              "p_loss_good": 0,
+              "p_loss_bad": 1
+            },
+            {
+              "type": "outage_repair",
+              "relative_times": true,
+              "first_transition_at": 0.5,
+              "up_duration": {
+                "type": "exponential",
+                "mean": 5
+              },
+              "down_duration": {
+                "type": "lognormal",
+                "mean": 1,
+                "stddev": 0.5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "function": {
+      "description": "A drop function that is not a pattern",
+      "oneOf": [
+        {
+          "$ref": "#/definitions/fixed"
+        },
+        {
+          "$ref": "#/definitions/random"
+        },
+        {
+          "$ref": "#/definitions/gilbert_elliott"
+        },
+        {
+          "$ref": "#/definitions/outage_repair"
+        },
+        {
+          "$ref": "#/definitions/selective"
+        },
+        {
+          "$ref": "#/definitions/combined"
+        }
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "title": "FixedDropFunction",
+      "$ref": "#/definitions/fixed"
+    },
+    {
+      "title": "RandomDropFunction",
+      "$ref": "#/definitions/random"
+    },
+    {
+      "title": "GilbertElliottDropFunction",
+      "$ref": "#/definitions/gilbert_elliott"
+    },
+    {
+      "title": "OutageRepairDropFunction",
+      "$ref": "#/definitions/outage_repair"
+    },
+    {
+      "title": "SelectiveDropFunction",
+      "$ref": "#/definitions/selective"
+    },
+    {
+      "title": "CombinedDropFunction",
+      "$ref": "#/definitions/combined"
+    },
+    {
+      "title": "DropContingencyPattern",
+      "description": "Named contingency laid over the drop function of an element for a while. Times are relative to the command. See docs/orchestrator/ifm_configuration.md",
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "The element is out of service: everything is lost and it is reported unavailable",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "pattern"
+            },
+            "pattern": {
+              "type": "string",
+              "enum": [
+                "failure",
+                "router_failure",
+                "major_router_failure",
+                "node_failure",
+                "link_failure",
+                "outage"
+              ]
+            },
+            "delay": {
+              "type": "number",
+              "description": "Time from the command to the start of the pattern (s)",
+              "minimum": 0,
+              "default": 0
+            },
+            "duration": {
+              "type": "number",
+              "description": "Duration of the pattern (s); until a \"clear\" if not given",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "type",
+            "pattern"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "The element is out of service for \"down\" at the start of every \"period\", for \"cycles\" periods or for \"duration\" (until a \"clear\" without either). \"down\" is shorter than \"period\", and \"down\" and the time in service (\"period\" - \"down\") last at least 0.0001 s",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "pattern"
+            },
+            "pattern": {
+              "type": "string",
+              "const": "periodic_outage"
+            },
+            "delay": {
+              "type": "number",
+              "description": "Time from the command to the start of the pattern (s)",
+              "minimum": 0,
+              "default": 0
+            },
+            "duration": {
+              "type": "number",
+              "description": "Duration of the pattern (s); until a \"clear\" if neither it nor \"cycles\" is given",
+              "exclusiveMinimum": 0
+            },
+            "down": {
+              "type": "number",
+              "description": "Time out of service at the start of each period (s), shorter than \"period\"",
+              "exclusiveMinimum": 0
+            },
+            "period": {
+              "type": "number",
+              "description": "Time between the starts of two outages (s)",
+              "exclusiveMinimum": 0
+            },
+            "cycles": {
+              "type": "integer",
+              "description": "Number of outages, instead of \"duration\"",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "type",
+            "pattern",
+            "down",
+            "period"
+          ],
+          "not": {
+            "required": [
+              "cycles",
+              "duration"
+            ]
+          },
+          "examples": [
+            {
+              "type": "pattern",
+              "pattern": "periodic_outage",
+              "delay": 0.5,
+              "down": 0.5,
+              "period": 2,
+              "cycles": 3
+            }
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "The element alternates out of service and in service, starting out of service",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "pattern"
+            },
+            "pattern": {
+              "type": "string",
+              "const": "flapping"
+            },
+            "delay": {
+              "type": "number",
+              "description": "Time from the command to the start of the pattern (s)",
+              "minimum": 0,
+              "default": 0
+            },
+            "duration": {
+              "type": "number",
+              "description": "Duration of the pattern (s); until a \"clear\" if not given",
+              "exclusiveMinimum": 0
+            },
+            "mean_up": {
+              "type": "number",
+              "description": "Mean duration in service (s)",
+              "exclusiveMinimum": 0,
+              "default": 20
+            },
+            "mean_down": {
+              "type": "number",
+              "description": "Mean duration out of service (s)",
+              "exclusiveMinimum": 0,
+              "default": 5
+            }
+          },
+          "required": [
+            "type",
+            "pattern"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "A share of the messages is lost, in bursts with \"mean_burst\"",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "pattern"
+            },
+            "pattern": {
+              "type": "string",
+              "const": "packet_loss"
+            },
+            "delay": {
+              "type": "number",
+              "description": "Time from the command to the start of the pattern (s)",
+              "minimum": 0,
+              "default": 0
+            },
+            "duration": {
+              "type": "number",
+              "description": "Duration of the pattern (s); until a \"clear\" if not given",
+              "exclusiveMinimum": 0
+            },
+            "rate": {
+              "type": "number",
+              "description": "Share of the messages lost",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "mean_burst": {
+              "type": "number",
+              "description": "Mean duration of the bursts of losses (s)",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "type",
+            "pattern",
+            "rate"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "The drop function \"selective\" for a while, laid over the drop function of the element: the messages that pass every selector given are lost with probability \"rate\". At least one of \"topics\", \"destinations\", \"signals\", \"kinds\", or a \"share\" below 1",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "pattern"
+            },
+            "pattern": {
+              "type": "string",
+              "const": "selective_loss"
+            },
+            "delay": {
+              "type": "number",
+              "description": "Time from the command to the start of the pattern (s)",
+              "minimum": 0,
+              "default": 0
+            },
+            "duration": {
+              "type": "number",
+              "description": "Duration of the pattern (s); until a \"clear\" if not given",
+              "exclusiveMinimum": 0
+            },
+            "topics": {
+              "$ref": "#/definitions/selectiveTopics"
+            },
+            "destinations": {
+              "$ref": "#/definitions/selectiveDestinations"
+            },
+            "signals": {
+              "$ref": "#/definitions/selectiveSignals"
+            },
+            "kinds": {
+              "$ref": "#/definitions/selectiveKinds"
+            },
+            "share": {
+              "$ref": "#/definitions/selectiveShare"
+            },
+            "per": {
+              "$ref": "#/definitions/selectivePer"
+            },
+            "rate": {
+              "$ref": "#/definitions/selectiveRate"
+            },
+            "selection_seed": {
+              "$ref": "#/definitions/selectiveSelectionSeed"
+            }
+          },
+          "required": [
+            "type",
+            "pattern"
+          ],
+          "examples": [
+            {
+              "type": "pattern",
+              "pattern": "selective_loss",
+              "delay": 0.5,
+              "duration": 5,
+              "destinations": [
+                "substation_*"
+              ],
+              "kinds": [
+                "control"
+              ],
+              "share": 0.5,
+              "per": "destination",
+              "rate": 1,
+              "selection_seed": 1
+            }
+          ],
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "$ref": "#/definitions/selectiveNeedsASelector"
+            },
+            {
+              "$ref": "#/definitions/selectivePerNeedsAShare"
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "description": "Ends every drop pattern on the element",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "pattern"
+            },
+            "pattern": {
+              "type": "string",
+              "const": "clear"
+            }
+          },
+          "required": [
+            "type",
+            "pattern"
+          ],
+          "additionalProperties": false
+        }
+      ]
     }
   ]
 }

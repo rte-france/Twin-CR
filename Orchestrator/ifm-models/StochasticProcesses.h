@@ -27,6 +27,7 @@ co-simulation of power systems.
  *  - all state, including RNG state, is serialisable so that a dump can be replayed bit for bit.
  */
 
+#include "InMemoryCopy.h"
 #include "Seeding.h"
 
 #include <nlohmann/json.hpp>
@@ -55,6 +56,7 @@ using Rng = std::mt19937_64;
 /** Serialise a standard RNG through its stream operators (exact state, implementation-defined text). */
 template <class Archive, class Engine>
 void saveEngine(Archive& ar, const Engine& rng) {
+    if (ifm::copyEngineInMemory(ar, const_cast<Engine&>(rng))) return;  // a copy in memory: the raw bytes
     std::ostringstream oss;
     oss << rng;
     std::string state = oss.str();
@@ -63,6 +65,7 @@ void saveEngine(Archive& ar, const Engine& rng) {
 
 template <class Archive, class Engine>
 void loadEngine(Archive& ar, Engine& rng) {
+    if (ifm::copyEngineInMemory(ar, rng)) return;
     std::string state;
     ar(state);
     std::istringstream iss(state);
@@ -198,6 +201,15 @@ class TimeFunction {
         /** Largest value the function can take (used for sanity checks such as 'drop rate <= 1'). */
         double maxValue() const { return *std::max_element(values_.begin(), values_.end()); }
         double minValue() const { return *std::min_element(values_.begin(), values_.end()); }
+
+        /** Instant after which the function no longer changes (never, for a periodic one). */
+        double settledAfter() const {
+            if (kind_ == Kind::Constant || times_.empty()) return -std::numeric_limits<double>::infinity();
+            if (period_ > 0) return std::numeric_limits<double>::infinity();
+            return times_.back();
+        }
+        /** Its value from settledAfter() on. */
+        double finalValue() const { return values_.back(); }
 
         template<class Archive>
         void serialize(Archive& ar) {
@@ -344,6 +356,11 @@ class ShiftedDistribution {
 
         Kind kind() const { return kind_; }
         bool isDeterministic() const { return kind_ == Kind::Fixed; }
+        /** The mean, when this is an exponential distribution with a constant mean and no shift. */
+        std::optional<double> plainExponentialMean() const {
+            if (kind_ != Kind::Exponential || !a_.isConstant() || !shift_.isConstant() || shift_(0.0) != 0.0) return std::nullopt;
+            return a_(0.0);
+        }
 
         /** Draw a duration at simulation time t. Never returns a value below shift/min (or below 0 for uniform). */
         template <class Engine>
