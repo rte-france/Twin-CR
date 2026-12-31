@@ -6,8 +6,6 @@ This file is part of Twin-CR, a platform for real-time cyber-physical
 co-simulation of power systems.
 """
 
-import os
-
 import jwt
 from jwt.exceptions import PyJWKClientError
 from fastapi import HTTPException, Depends
