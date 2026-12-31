@@ -242,7 +242,6 @@ export async function createTemplate(
   period: number,
   hmiLocation: string,
   dynawoVersion: string,
-  dynawoScope: string,
   otherFiles: File[] = [],
   automataCommands: string[] = [],
   synopticFiles: { relativePath: string; file: File }[] = [],
@@ -255,7 +254,6 @@ export async function createTemplate(
   formData.append("period", String(period));
   formData.append("hmi_location", hmiLocation);
   formData.append("dynawo_version", dynawoVersion);
-  formData.append("dynawo_scope", dynawoScope);
 
   for (const { relativePath, file } of dynawoFiles) {
     formData.append("dynawo_files", file);

@@ -789,7 +789,6 @@ def create_template(
     period: float = Form(1),
     hmi_location: str = Form(ROOT_CYBER_NODE_NAME),
     dynawo_version: str = Form("dynawov1.8.2"),
-    dynawo_scope: str = Form("public"),
     # JSON {service: {cpu|memory|memory_max|java_opts: value}}: the settings that differ from the defaults
     resources: str = Form(""),
     current_user=Depends(require_role("template_manager")),

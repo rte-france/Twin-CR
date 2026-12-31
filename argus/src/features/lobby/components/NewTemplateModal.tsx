@@ -484,7 +484,7 @@ export function NewTemplateModal(props: NewTemplateModalProps) {
 
       await createTemplate(
         templateName(), parent, job, dynawoFiles, optional, period(),
-        effectiveHmiLocation(), dynawoVersion, dynawoScope(), otherFiles(),
+        effectiveHmiLocation(), dynawoVersion, otherFiles(),
         automataCommands().split("\n").map((c) => c.trim()).filter((c) => c.length > 0),
         synopticFolder()?.files ?? [],
         enteredResources(),
