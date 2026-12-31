@@ -20,7 +20,10 @@ automata_commands = []  # List of bash commands used to launch the automata
 period = 1
 dump_period = 60
 speedup = 5
+# Required when MODE=FILESYSTEM; ignored when MODE=CLICKHOUSE
 myEnvDynawo_path = "/opt/haulogy/dynawo/dynawo/myEnvDynawo.sh"
+# Required when MODE=CLICKHOUSE;
+# dynawo_version = "dynawov1.8.0"
 log_all_events = true
 # publishing_ifl_nodes = [".*"]  # List of regex patterns
 

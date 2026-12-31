@@ -7,7 +7,7 @@
 #
 
 # Dynawo build required by Twin-CR
-DYNAWO_VERSION=1.8.0
+DYNAWO_VERSION_NUMBER=1.8.0
 DYNAWO_REVISION=22af8722155         # Public Dynawo (simulators/dynawo)
 DYNAWO_RTE_REVISION=22af8722155     # Private dynawo-rte (simulators/dynawo-rte)
 DYNAWO_RELEASE_TAG=dynawo1.8.0RT1   # Twin-CR GitHub release holding the public simulators.zip

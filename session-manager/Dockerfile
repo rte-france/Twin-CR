@@ -7,12 +7,7 @@
 #
 
 # Extract simulators archive
-FROM alpine:latest AS extractor
-
-RUN apk add --no-cache unzip
-WORKDIR /extracted
-COPY simulators.zip .
-RUN unzip simulators.zip
+FROM alpine:latest
 
 # Force amd64 for pypowsybl, pulled in via dynawo_toolbox (no linux/arm64 wheels are published)
 FROM --platform=linux/amd64 python:3.14-slim
@@ -33,9 +28,6 @@ ENV PATH="/opt/venv/bin:$PATH"
 ENV PYTHONPATH=/home/tools/dynawo_toolbox/src
 RUN mkdir -p $UV_PROJECT_ENVIRONMENT
 RUN uv sync --frozen --no-cache --no-install-project --no-install-local
-
-# Simulators are baked in: session-manager may run on another host than Twin-CR
-COPY --from=extractor /extracted/simulators /home/session-manager/simulators
 
 # Copy the source code
 COPY ./session-manager/backend /home/session-manager/backend
