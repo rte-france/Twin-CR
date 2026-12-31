@@ -6,9 +6,6 @@
 # co-simulation of power systems.
 #
 
-# Extract simulators archive
-FROM alpine:latest
-
 # Force amd64 for pypowsybl, pulled in via dynawo_toolbox (no linux/arm64 wheels are published)
 FROM --platform=linux/amd64 python:3.14-slim
 LABEL org.opencontainers.image.licenses="MPL-2.0"
