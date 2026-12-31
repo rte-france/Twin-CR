@@ -472,10 +472,10 @@ step_dynawo_fs() {
     # --rte: both builds come from the dynawo-rte archive, which bundles its public dynawo (same revision)
     local required source build build_rte=""
     if $RTE; then
-        required="$DYNAWO_VERSION rev $DYNAWO_RTE_REVISION"
+        required="$DYNAWO_VERSION_NUMBER rev $DYNAWO_RTE_REVISION"
         source="the RTE simulators.zip (with dynawo-rte, see $DYNAWO_RTE_SOURCE)"
     else
-        required="$DYNAWO_VERSION rev $DYNAWO_REVISION"
+        required="$DYNAWO_VERSION_NUMBER rev $DYNAWO_REVISION"
         source="simulators.zip from $RELEASE_URL (downloaded automatically when GITHUB_TOKEN is set in .env)"
     fi
     step "Checking Dynawo (required: $required)"
@@ -593,7 +593,7 @@ print("\n".join(sorted(item["release"] for item in versions
     rm -f "$versions_file"
 
     if [ ${#release_archives[@]} -eq 0 ]; then
-        release="$release_prefix$DYNAWO_VERSION"
+        release="$release_prefix$DYNAWO_VERSION_NUMBER"
         info "Using Dynawo release $release"
         release_archives=("generated")
     fi
