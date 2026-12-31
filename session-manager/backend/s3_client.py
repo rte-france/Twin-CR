@@ -18,7 +18,7 @@ SIMULATOR_KEY_PREFIX = "simulators"
 
 
 
-def make_s3_client():
+def make_s3_client(endpoint: str = S3_ENDPOINT, region: str = "garage"):
     # Recent boto3 versions send extra checksums by default that some
     # S3-compatible servers reject; only send them when required.
     os.environ.setdefault("AWS_REQUEST_CHECKSUM_CALCULATION", "when_required")
@@ -26,10 +26,10 @@ def make_s3_client():
 
     return boto3.client(
         "s3",
-        endpoint_url=S3_ENDPOINT,
+        endpoint_url=endpoint,
         aws_access_key_id=S3_ACCESS_KEY,
         aws_secret_access_key=S3_PRIVATE_KEY,
-        region_name="garage",
+        region_name=region,
         config=Config(
             signature_version="s3v4",
             s3={"addressing_style": "path"},  # Garage default

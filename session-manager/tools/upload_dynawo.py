@@ -134,11 +134,6 @@ def upload(s3, file: Path, bucket: str, key: str) -> None:
     s3.upload_file(str(file), bucket, key,
                    ExtraArgs={"ContentType": "application/zip"})
 
-def get_dynawo_versions() -> list[DynawoMetadata]:
-    storage_service = StorageService()
-    versions = storage_service.list_dynawo_version()
-    return versions
-
 # --------------------------------------------------------------------------
 # Main
 # --------------------------------------------------------------------------
@@ -156,7 +151,11 @@ def run(zip_path: Path, endpoint: str, region: str, bucket: str) -> None:
     dynawo_key = f"simulators/{scope}/{version}/{zip_path.name}"
 
     # Fail fast on bad credentials / missing bucket, before touching files
-    s3 = make_s3_client()
+    if endpoint and region:
+        s3 = make_s3_client(endpoint, region)
+    else:
+        log.info("endpoint or region is None, using default s3 config")
+        s3 = make_s3_client()
     s3.head_bucket(Bucket=bucket)
 
     zip_path = zip_path.resolve()
